@@ -14,8 +14,3 @@ data/linkedin-debug/
 # the laptop worker log
 logs/
 data/ocr-cache/
-
-# kept on this PC only, not uploaded to GitHub
-/CLAUDE.md
-/.claude/
-/design/saudi-job-alert-redesign.html
