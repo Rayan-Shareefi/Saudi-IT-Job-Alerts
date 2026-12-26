@@ -3,7 +3,8 @@ import { enrich, normalize } from "./classify";
 import { nameSaysSaudi } from "./sources/companies";
 import { isPlausiblePosting, judgePosting, listingPageLabels } from "./plausible";
 import { isTechnologyRole } from "./relevance";
-import { deactivateMissing, recordSourceHealth, retireEnded, upsertJobs, existingExternalIds, storedTexts } from "./db";
+import { deactivateMissing, recordSourceHealth, retireEnded, upsertJobs, existingExternalIds } from "./db";
+import { storedTexts } from "./text-cache";
 import { mapLimit } from "./http";
 import type { EnrichedJob, IngestResult, RawJob, SourceDefinition } from "./types";
 

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthorised, writeSecret } from "@/lib/auth";
+import { boardChanged } from "@/lib/board-cache";
 import { removeJob, restoreJob } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
   try {
     const changed =
       body.action === "restore" ? await restoreJob(id) : await removeJob(id, body.reason);
+    boardChanged();
 
     // A no-op is reported as such rather than as success: the row was already
     // in the requested state, or the id does not exist.

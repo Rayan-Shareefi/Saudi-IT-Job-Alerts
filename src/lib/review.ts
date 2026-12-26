@@ -6,6 +6,8 @@ import { judgePosting, namesARole } from "./plausible";
 import { judgeScope, textQualityOf } from "./scope";
 import { decideState, type StateDecision } from "./state";
 import { normalize } from "./text";
+import { withTexts } from "./text-cache";
+import type { DedupRow } from "./dedupe";
 import { loadJudgements, votesFor, type JudgeRow } from "./judge/run";
 
 /**
@@ -21,7 +23,8 @@ import { loadJudgements, votesFor, type JudgeRow } from "./judge/run";
  * text (judge/run.ts), and the user's own Keep/Hide.
  */
 
-export interface StoredRow extends JudgeRow {
+/** Everything the duplicates, the rules and the jury need, so one read serves all three. */
+export interface StoredRow extends JudgeRow, DedupRow {
   url: string;
   city: string;
   posted_at: string | null;
@@ -37,31 +40,40 @@ export interface StoredRow extends JudgeRow {
   duplicate_of: string | null;
 }
 
+// Without description_text: it is most of a posting, and comes from this
+// machine's own copy unless it changed (text-cache.ts).
 const COLUMNS =
-  "id,title,company,url,location_text,department,description_text,text_hash,text_quality,source_kind," +
+  "id,title,company,url,location_text,department,text_hash,text_quality,source_kind," +
   "city,posted_at,first_seen_at,last_refreshed_at,closes_at,human_override,review_state,hidden_reason," +
-  "decision_note,experience_band,apply_url,duplicate_of";
+  "decision_note,experience_band,apply_url,duplicate_of," +
+  "source_id,source_label,publisher,min_years,experience_source,also_on";
+
+type RowWithoutText = Omit<StoredRow, "description_text">;
 
 export async function loadActiveRows(filter?: { ids?: string[] }): Promise<StoredRow[]> {
   const db = supabaseAdmin();
   if (filter?.ids) {
-    const out: StoredRow[] = [];
+    const out: RowWithoutText[] = [];
     for (let i = 0; i < filter.ids.length; i += 200) {
       const { data, error } = await db.from("jobs").select(COLUMNS).in("id", filter.ids.slice(i, i + 200));
       if (error) throw new Error(`load rows failed: ${error.message}`);
-      out.push(...((data ?? []) as unknown as StoredRow[]));
+      out.push(...((data ?? []) as unknown as RowWithoutText[]));
     }
-    return out;
+    return withTexts(out);
   }
-  return fetchAllRows<StoredRow>(
-    (from, to) =>
-      db
-        .from("jobs")
-        .select(COLUMNS)
-        .eq("is_active", true)
-        .is("removed_at", null)
-        .range(from, to) as unknown as PromiseLike<{ data: StoredRow[] | null; error: { message: string } | null }>,
-    "jobs",
+  return withTexts(
+    await fetchAllRows<RowWithoutText>(
+      (from, to) =>
+        db
+          .from("jobs")
+          .select(COLUMNS)
+          .eq("is_active", true)
+          .is("removed_at", null)
+          // Pages of 1,000: without an order a row can fall between two of them.
+          .order("id")
+          .range(from, to) as unknown as PromiseLike<{ data: RowWithoutText[] | null; error: { message: string } | null }>,
+      "jobs",
+    ),
   );
 }
 
@@ -132,14 +144,21 @@ export function recompute(row: StoredRow, votes: ReturnType<typeof votesFor>, no
     (row.decision_note ?? "") !== update.decision_note ||
     row.experience_band !== exp.band ||
     (row.text_hash ?? "") !== update.text_hash ||
+    // Every search saves the city as the posting states it, so one the models
+    // found is put back each time. It used to come back only with a new note,
+    // and the card said "Location not stated" after every other review.
+    row.city !== update.city ||
     (row.text_quality ?? "") !== quality;
   return { row, decision, update, changed };
 }
 
-/** Recompute and (unless dry) write. Returns every row's outcome. */
-export async function recomputeStates(opts: { dry?: boolean; ids?: string[]; log?: (s: string) => void } = {}): Promise<Recomputed[]> {
+/**
+ * Recompute and (unless dry) write. Returns every row's outcome. `rows`: the
+ * postings when the caller has just read them, so they are not read twice.
+ */
+export async function recomputeStates(opts: { dry?: boolean; ids?: string[]; rows?: StoredRow[]; log?: (s: string) => void } = {}): Promise<Recomputed[]> {
   const log = opts.log ?? (() => {});
-  const rows = await loadActiveRows(opts.ids ? { ids: opts.ids } : undefined);
+  const rows = opts.rows ?? (await loadActiveRows(opts.ids ? { ids: opts.ids } : undefined));
   log(`loaded ${rows.length} active posting(s)`);
   // Judgements are keyed by the hash of the text as it is now.
   for (const r of rows) r.text_hash = shortHash(normalize(r.description_text ?? ""));

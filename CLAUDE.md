@@ -54,7 +54,7 @@ Read it before changing any rule, adapter or the checker.
 
 ```bash
 npm run verify          # live end-to-end checks - run after any change
-npm run test            # all suites (782 cases)
+npm run test            # all suites (822 cases)
 npm run reclassify      # recompute states from stored rows; no fetching, no model calls
 npm run dedupe          # rebuild duplicate groups
 npm run judge           # the AI jury (free models), --max N
@@ -72,6 +72,9 @@ Single source: `npx tsx scripts/ingest.ts --source <id> --dry`
 - Shell heredocs and `sed` corrupt regex escapes here (`\b` -> backspace or
   nothing). Edit regexes with the editor tool, then `npm run fix:bytes`.
 - PostgREST silently caps responses at 1000 rows - use `fetchAllRows`.
+- Downloads from Supabase are a monthly quota (5 GB; it closed the project on
+  2026-12-26, HANDOVER trap 30). Never select `description_text` for many rows:
+  `withTexts` (`src/lib/text-cache.ts`) downloads each text once per machine.
 - Treat a blank env var as unset: `envStr()` from `src/lib/env.ts`, never `??`.
 - Scripts start with `import "./load-env"` (.env.local, then .env), never
   `"dotenv/config"`: that reads .env only, and the laptop has only .env.local.

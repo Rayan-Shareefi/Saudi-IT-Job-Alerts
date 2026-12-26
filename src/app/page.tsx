@@ -10,7 +10,8 @@ import { HumanIntervene } from "@/components/HumanIntervene";
 import { UrlCheck } from "@/components/UrlCheck";
 import { SetupNotice } from "@/components/SetupNotice";
 import { isConfigured, openUrlFindings, urlDecisions, sourceHealth, sourceReports, urlCheckProgress } from "@/lib/db";
-import { BOARD_TABS, loadBoard, tabCounts, type BoardTab } from "@/lib/board";
+import { BOARD_TABS, type BoardJob, type BoardTab } from "@/lib/board";
+import { loadBoard, tabCounts } from "@/lib/board-cache";
 import { COMPANIES } from "@/lib/sources/companies";
 import { disabledSources, latestFixes, readNothing, withOverrides, type FixPage, type FixRow } from "@/lib/source-fix";
 import { dynamicSources, enabledSources, sourceById } from "@/lib/sources/registry";
@@ -49,7 +50,20 @@ function Stat({ value, label, accent }: { value: number | string; label: string;
 async function Results({ searchParams }: { searchParams: SearchParams }) {
   // ?tab= is the board; the old ?view= links (email, human, urls, failing) still work.
   const tab = one(searchParams.tab) ?? one(searchParams.view) ?? "all";
-  const counts = await tabCounts();
+  let counts: Record<BoardTab, number>;
+  try {
+    counts = await tabCounts();
+  } catch (err) {
+    // Supabase has closed the database (tabCounts lets no other error through).
+    // These two tabs do not need it.
+    return (
+      <>
+        <SetupNotice error={err instanceof Error ? err.message : String(err)} />
+        <BoardTabs active={tab} counts={{}} />
+        {tab === "email" ? <ApplyByEmail /> : tab === "human" ? <HumanInterveneBoundary /> : null}
+      </>
+    );
+  }
   const isBoard = (BOARD_TABS as readonly string[]).includes(tab);
 
   return (
@@ -85,7 +99,14 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function BoardBoundary({ tab }: { tab: BoardTab }) {
-  const jobs = await loadBoard(tab);
+  let jobs: BoardJob[];
+  try {
+    jobs = await loadBoard(tab);
+  } catch (err) {
+    // ResultsBoundary cannot catch this: it has already returned by now, and
+    // the visitor got an empty page.
+    return <SetupNotice error={err instanceof Error ? err.message : String(err)} />;
+  }
   return (
     <>
       <TabNote tab={tab} />

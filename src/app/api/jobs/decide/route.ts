@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthorised, writeSecret } from "@/lib/auth";
+import { boardChanged } from "@/lib/board-cache";
 import { supabaseAdmin } from "@/lib/db";
 import { recomputeStates } from "@/lib/review";
 
@@ -36,6 +37,7 @@ export async function POST(req: Request) {
   const override = decision === "clear" ? null : decision;
   const { error } = await db.from("jobs").update({ human_override: override }).eq("id", jobId);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  boardChanged();
 
   await db.from("audit_log").insert({
     actor: "user",

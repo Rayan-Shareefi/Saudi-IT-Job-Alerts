@@ -14,7 +14,7 @@ import { getText, htmlToText, toIso } from "../http";
 import type { RawJob, SourceDefinition } from "../types";
 import { isPlausiblePosting } from "../plausible";
 import { isTechnologyRole } from "../relevance";
-import { storedTexts } from "../db";
+import { storedTexts } from "../text-cache";
 import { obviouslyPrivate } from "../net-guard";
 import { aiListLink, aiReadJobs, listLinkIn } from "../ai-reader";
 import type { Adapter } from "./ats";

@@ -1,6 +1,7 @@
 import { platformOf } from "./platform";
 import { companyKey, titleKey, titleSimilarity } from "./company-key";
-import { fetchAllRows, supabaseAdmin } from "./db";
+import { supabaseAdmin } from "./db";
+import { loadActiveRows } from "./review";
 import { normalize } from "./text";
 import type { AlsoOn } from "./types";
 
@@ -308,22 +309,14 @@ export function groupDuplicates(rows: DedupRow[]): Group[] {
   return groups;
 }
 
-/** Recompute every duplicate group and write the result. */
-export async function rebuildDuplicates(opts: { dry?: boolean; log?: (s: string) => void } = {}): Promise<Group[]> {
+/**
+ * Recompute every duplicate group and write the result. `rows`: the postings
+ * when the caller has already read them; they are left as the database now
+ * holds them, so the same read can go on to recomputeStates.
+ */
+export async function rebuildDuplicates(opts: { dry?: boolean; rows?: DedupRow[]; log?: (s: string) => void } = {}): Promise<Group[]> {
   const log = opts.log ?? (() => {});
-  const db = supabaseAdmin();
-  const rows = await fetchAllRows<DedupRow>(
-    (from, to) =>
-      db
-        .from("jobs")
-        .select(
-          "id,source_id,source_kind,source_label,publisher,company,title,city,url,apply_url,description_text,text_quality,min_years,experience_source,experience_band,posted_at,first_seen_at,last_refreshed_at,duplicate_of,also_on",
-        )
-        .eq("is_active", true)
-        .is("removed_at", null)
-        .range(from, to) as unknown as PromiseLike<{ data: DedupRow[] | null; error: { message: string } | null }>,
-    "jobs",
-  );
+  const rows = opts.rows ?? (await loadActiveRows());
   const groups = groupDuplicates(rows);
   log(`${rows.length} active posting(s), ${groups.length} vacancy group(s) seen on more than one source`);
 
@@ -363,9 +356,16 @@ export async function rebuildDuplicates(opts: { dry?: boolean; log?: (s: string)
     );
   });
   if (!opts.dry) {
+    const db = supabaseAdmin();
     for (let i = 0; i < changed.length; i += 300) {
       const { error } = await db.rpc("apply_duplicates", { p_rows: changed.slice(i, i + 300) });
       if (error) throw new Error(`apply_duplicates failed: ${error.message}`);
+    }
+    for (const u of changed) {
+      const r = byId.get(u.id) as DedupRow;
+      r.duplicate_of = u.duplicate_of;
+      r.also_on = u.also_on;
+      r.last_refreshed_at = u.last_refreshed_at ?? r.last_refreshed_at;
     }
     log(`wrote ${changed.length} duplicate change(s)`);
   }

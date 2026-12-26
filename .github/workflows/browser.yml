@@ -45,6 +45,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The posting texts and jury answers this workflow has read before
+      # (text-cache.ts, judge/run.ts), so it downloads only what is new. The
+      # free Supabase plan allows 5 GB of downloads a month (2026-12-26).
+      - name: Restore the saved texts and answers
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cache-texts.json
+            data/cache-answers.json
+          key: db-copy-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: db-copy-
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -69,6 +80,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Restore the saved texts and answers
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cache-texts.json
+            data/cache-answers.json
+          key: db-copy-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: db-copy-
       - name: AI jury
         run: npx tsx scripts/judge.ts --max ${{ github.event.repository.private == false && '150' || '40' }} --deadline-min ${{ github.event.repository.private == false && '30' || '8' }} --no-apply
       - name: Duplicates and states
@@ -79,3 +98,12 @@ jobs:
         run: |
           npx tsx scripts/coverage.ts
           npx tsx scripts/diagnose-sources.ts
+      # Also after a failure, or every failing run would download it all again.
+      - name: Save the texts and answers for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/cache-texts.json
+            data/cache-answers.json
+          key: db-copy-${{ github.run_id }}-${{ github.run_attempt }}

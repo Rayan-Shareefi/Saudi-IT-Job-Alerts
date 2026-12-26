@@ -30,6 +30,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The posting texts and jury answers the other workflows have read before
+      # (text-cache.ts, judge/run.ts), so this one downloads only what is new. The
+      # free Supabase plan allows 5 GB of downloads a month (2026-12-26).
+      - name: Restore the saved texts and answers
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cache-texts.json
+            data/cache-answers.json
+          key: db-copy-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: db-copy-
       - name: Run JSearch
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}

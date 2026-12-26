@@ -425,14 +425,20 @@ function learn(key: string, minutes: number): void {
   writeState({ stepMinutes: { ...known, [key]: before === undefined ? minutes : before * 0.5 + minutes * 0.5 } });
 }
 
+/*
+ * The searches save what they find and leave placing it to the AI jury step,
+ * which does that first, minutes later (judge.ts). Each search used to download
+ * every posting to do it itself, eight times a cycle in all (2026-12-26).
+ */
 async function plan(full: boolean): Promise<Planned[]> {
   const steps: Planned[] = [];
+  const companies = full || (await githubMissedCompanies().catch(() => false));
   if (envFlag("LINKEDIN_ENABLED") && linkedinTurn("linkedinJobsAt", "LinkedIn jobs")) {
     steps.push({
       key: "linkedin-jobs",
       name: "LinkedIn jobs",
       script: "scripts/ingest.ts",
-      args: ["--source", "linkedin-riyadh"],
+      args: ["--source", "linkedin-riyadh", "--no-review"],
       timeoutMin: 60,
       after: async () => {
         writeState({ linkedinJobsAt: new Date().toISOString() });
@@ -453,7 +459,7 @@ async function plan(full: boolean): Promise<Planned[]> {
       // If the job listings were refused moments ago, this waits too.
       when: () => !(readState().linkedinJobsPauseUntil && Date.parse(readState().linkedinJobsPauseUntil as string) > Date.now()),
       script: "scripts/ingest.ts",
-      args: ["--source", "linkedin-companies"],
+      args: ["--source", "linkedin-companies", "--no-review"],
       timeoutMin: 40,
       after: async () => {
         writeState({ linkedinCompaniesAt: new Date().toISOString() });
@@ -467,7 +473,7 @@ async function plan(full: boolean): Promise<Planned[]> {
       key: "linkedin-posts",
       name: "LinkedIn hiring posts",
       script: "scripts/ingest.ts",
-      args: ["--source", "linkedin-posts"],
+      args: ["--source", "linkedin-posts", "--no-review"],
       timeoutMin: 40,
       after: async (code) => {
         // Without a saved session nothing is sent to LinkedIn, so it is not a turn.
@@ -485,11 +491,13 @@ async function plan(full: boolean): Promise<Planned[]> {
   // A full search (F) reads every platform; otherwise only those due.
   const platforms = full ? PLATFORMS : await stalePlatforms().catch(() => PLATFORMS);
   if (platforms.length) {
-    steps.push({ key: "platforms", name: `Job platforms (${platforms.map((p) => p.replace(/-(riyadh|channels)$/, "")).join(", ")})`, script: "scripts/ingest.ts", args: ["--source", platforms.join(",")], timeoutMin: 45, env: full ? { TELEGRAM_PAGES: "15" } : {} });
+    // The company sites take over an hour, so what was found before them is placed now.
+    const review = companies ? [] : ["--no-review"];
+    steps.push({ key: "platforms", name: `Job platforms (${platforms.map((p) => p.replace(/-(riyadh|channels)$/, "")).join(", ")})`, script: "scripts/ingest.ts", args: ["--source", platforms.join(","), ...review], timeoutMin: 45, env: full ? { TELEGRAM_PAGES: "15" } : {} });
   }
-  if (full || (await githubMissedCompanies().catch(() => false))) {
+  if (companies) {
     if (!full) log("no successful company-board pass in 26h - running it here");
-    steps.push({ key: "companies", name: "Company sites (every employer board)", script: "scripts/ingest.ts", args: ["--scope", "company", "--no-metered", "--order", "stale-first", "--deadline-min", "120", "--trigger", full ? "laptop-full" : "laptop-fallback"], timeoutMin: 150 });
+    steps.push({ key: "companies", name: "Company sites (every employer board)", script: "scripts/ingest.ts", args: ["--scope", "company", "--no-metered", "--order", "stale-first", "--deadline-min", "120", "--no-review", "--trigger", full ? "laptop-full" : "laptop-fallback"], timeoutMin: 150 });
   }
   steps.push({ key: "jury", name: "AI jury", script: "scripts/judge.ts", args: ["--max", String(envInt("WORKER_JUDGE_MAX", 80)), "--deadline-min", "60"], timeoutMin: 75 });
   steps.push({ key: "coop", name: "co-op watch", script: "scripts/coop-watch.ts", args: [], timeoutMin: 30 });

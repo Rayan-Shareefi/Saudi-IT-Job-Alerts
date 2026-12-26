@@ -21,9 +21,9 @@ import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { orderStaleFirst, runIngest, runSource } from "../src/lib/ingest";
 import { ALL_SOURCES, dynamicSources, enabledSources, sourceById, sourceStats } from "../src/lib/sources/registry";
 import { COMPANIES } from "../src/lib/sources/companies";
-import { AGGREGATOR_KINDS, isConfigured, lastRunTimes, retireOrphanedSources, supabaseAdmin } from "../src/lib/db";
+import { AGGREGATOR_KINDS, assertDatabaseOpen, isConfigured, lastRunTimes, retireOrphanedSources, supabaseAdmin } from "../src/lib/db";
 import { rebuildDuplicates } from "../src/lib/dedupe";
-import { recomputeStates } from "../src/lib/review";
+import { loadActiveRows, recomputeStates } from "../src/lib/review";
 import type { EnrichedJob, IngestResult, SourceDefinition } from "../src/lib/types";
 import { claimRun, finishRun, heartbeat, recordVersion, startRun } from "../src/lib/runs";
 import { codeVersion } from "./code-version";
@@ -55,6 +55,7 @@ async function main(): Promise<void> {
         "  Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to persist.\n",
     );
   }
+  if (!dryRun) await assertDatabaseOpen();
 
   const single = arg("source");
   const kind = arg("kind");
@@ -275,8 +276,9 @@ async function main(): Promise<void> {
    * in its own step (npm run judge) under its own budget.
    */
   if (!dryRun && !has("no-review")) {
-    await rebuildDuplicates({ log: (s) => console.log(`dedupe        : ${s}`) });
-    await recomputeStates({ log: (s) => console.log(`review        : ${s}`) });
+    const rows = await loadActiveRows();
+    await rebuildDuplicates({ rows, log: (s) => console.log(`dedupe        : ${s}`) });
+    await recomputeStates({ rows, log: (s) => console.log(`review        : ${s}`) });
   }
 
   console.log(`sources run   : ${sources.length}`);
@@ -367,6 +369,8 @@ let activeRunId: string | null = null;
 
 main().catch(async (err) => {
   console.error(err);
+  // Shown on the run's page: GitHub's email only says that the job failed.
+  if (process.env.GITHUB_ACTIONS) console.log(`::error::${String(err instanceof Error ? err.message : err).split("\n")[0]}`);
   if (activeRunId) await finishRun(activeRunId, "failed", { error: String(err instanceof Error ? err.message : err).slice(0, 500) }).catch(() => {});
   process.exit(1);
 });

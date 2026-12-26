@@ -81,6 +81,9 @@ function ago(iso: string | null): string {
 }
 
 const LIVE = new Set(["queued", "running"]);
+/** How often to look: during a search, and when nothing is running. */
+const LIVE_MS = 5_000;
+const IDLE_MS = 60_000;
 
 function describe(run: Run): string {
   const what = run.scope === "api" ? "Search by API (button)" : "Employer boards";
@@ -110,8 +113,10 @@ export function RefreshButton() {
   const [withJsearch, setWithJsearch] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const wasLive = useRef(false);
+  const lastLook = useRef(0);
 
   const load = useCallback(async () => {
+    lastLook.current = Date.now();
     try {
       const res = await fetch("/api/refresh", { cache: "no-store" });
       const data = (await res.json()) as State & { ok: boolean };
@@ -128,7 +133,12 @@ export function RefreshButton() {
 
   useEffect(() => {
     void load();
-    timer.current = setInterval(() => void load(), 5000);
+    // Each look is eight database reads, and a page left open used to take one
+    // every 5 seconds, day and night. Now only while a search runs; otherwise
+    // once a minute, and never for a tab nobody is looking at.
+    timer.current = setInterval(() => {
+      if (!document.hidden && (wasLive.current || Date.now() - lastLook.current >= IDLE_MS)) void load();
+    }, LIVE_MS);
     return () => {
       if (timer.current) clearInterval(timer.current);
     };

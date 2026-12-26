@@ -1,19 +1,20 @@
 /**
- * Run the model jury over postings the rules could not settle, then recompute
- * every posting's state.
+ * Put every posting in its place (duplicates, then states), run the model jury
+ * over the ones the rules could not settle, and place those again.
  *
  *   npm run judge                       # up to 60 postings, every configured model
  *   npm run judge -- --max 300          # more (the backlog)
  *   npm run judge -- --providers gemini,gemma
  *   npm run judge -- --deadline-min 40  # stop starting new postings after 40 min
- *   npm run judge -- --no-apply         # judge, but do not write states
+ *   npm run judge -- --no-apply         # judge, but do not write duplicates or states
  *
  * Free models only, every call through the shared budget (src/lib/budget.ts).
  * Each posting text is read once per prompt version; re-runs cost nothing.
  */
 import "./load-env";
 import { judgeScope } from "../src/lib/scope";
-import { recompute, recomputeStates, loadActiveRows } from "../src/lib/review";
+import { rebuildDuplicates } from "../src/lib/dedupe";
+import { recompute, recomputeStates, loadActiveRows, type Recomputed } from "../src/lib/review";
 import { judgeOne, loadJudgements, recentExamples, votesFor, warmUp, AUDIT_SAMPLE, type JuryStats } from "../src/lib/judge/run";
 import { jurors, seniors } from "../src/lib/judge/providers";
 import { shortHash } from "../src/lib/company-key";
@@ -41,7 +42,22 @@ async function main(): Promise<void> {
   console.log(`jurors : ${ready.jurors.join(", ") || "none configured"}`);
   console.log(`senior : ${ready.seniors.join(", ") || "none configured"}\n`);
 
+  /*
+   * The postings are read once. The whole board is tidied from that read
+   * before any model is asked - the laptop's searches leave it to this step -
+   * and afterwards only what the models read is looked at again.
+   */
   const rows = await loadActiveRows();
+  const board = new Map<string, Recomputed>();
+  if (!has("no-apply")) {
+    await rebuildDuplicates({ rows, log: (s) => console.log(s) });
+    for (const x of await recomputeStates({ rows, log: (s) => console.log(s) })) {
+      board.set(x.row.id, x);
+      // The queue below works from what the database now holds.
+      if (x.changed) Object.assign(x.row, x.update);
+    }
+    console.log("");
+  }
   for (const r of rows) r.text_hash = shortHash(normalize(r.description_text ?? ""));
   const judgements = await loadJudgements(rows.map((r) => r.text_hash ?? ""));
 
@@ -88,6 +104,7 @@ async function main(): Promise<void> {
   // Two postings at a time: each model's own pacing (providers.ts) keeps the
   // per-minute limits, and the waiting on slow models overlaps.
   let stop = "";
+  const read = new Set<string>();
   await mapLimit(queue.slice(0, max), Number(arg("concurrency") ?? 2), async ({ r, audit }) => {
     if (stop) return;
     if (Date.now() > deadline) {
@@ -99,6 +116,7 @@ async function main(): Promise<void> {
       return;
     }
     const votes = await judgeOne(r, judgements.get(r.text_hash ?? "") ?? [], { stats, spent, examples, force: audit });
+    read.add(r.text_hash ?? "");
     const summary = votes.map((v) => `${v.provider}:${v.scope ?? "-"}${v.hallucinated ? `(${v.hallucinated} bad quote)` : ""}`).join(" ");
     console.log(`  ${r.title.slice(0, 50).padEnd(50)} ${summary}`);
   });
@@ -124,9 +142,12 @@ async function main(): Promise<void> {
   }
 
   if (!has("no-apply")) {
-    const results = await recomputeStates({ log: (s) => console.log(s) });
+    // Read again, not taken from memory: a Keep or Hide clicked while the
+    // models were working must win.
+    const ids = rows.filter((r) => read.has(r.text_hash ?? "")).map((r) => r.id);
+    if (ids.length) for (const x of await recomputeStates({ ids, log: (s) => console.log(s) })) board.set(x.row.id, x);
     const counts: Record<string, number> = {};
-    for (const x of results) {
+    for (const x of board.values()) {
       const k = x.decision.state === "hidden" ? `hidden:${x.decision.hiddenReason}` : x.decision.state;
       counts[k] = (counts[k] ?? 0) + 1;
     }

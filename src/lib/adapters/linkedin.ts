@@ -6,6 +6,7 @@ import { fetchAllRows, supabaseAdmin } from "../db";
 import { envFlag, envInt } from "../env";
 import { seniorityOf } from "../experience";
 import { htmlToText, sleep, toIso } from "../http";
+import { storedTexts } from "../text-cache";
 import type { RawJob, SourceDefinition } from "../types";
 import { MissingCredential } from "./aggregators";
 
@@ -272,8 +273,8 @@ function writeCursor(next: number): void {
 }
 
 interface Stored {
-  /** Full or partial texts already read, so they are not fetched again. */
-  texts: Map<string, string>;
+  /** Listings whose posting was already read, in full or in part, so it is not opened again. */
+  read: Set<string>;
   /** Listings found before whose posting was never opened, newest first. */
   unread: LinkedInCard[];
   /** Listings already matched to the same vacancy on another source: opening them adds nothing. */
@@ -281,22 +282,23 @@ interface Stored {
 }
 
 async function stored(sourceId: string): Promise<Stored> {
-  const none: Stored = { texts: new Map(), unread: [], settled: new Set() };
+  const none: Stored = { read: new Set(), unread: [], settled: new Set() };
   try {
     const rows = await fetchAllRows<Record<string, unknown>>(
       (from, to) =>
         supabaseAdmin()
           .from("jobs")
-          .select("external_id,title,company,location_text,posted_at,description_text,text_quality,duplicate_of,is_active")
+          .select("external_id,title,company,location_text,posted_at,text_quality,duplicate_of,is_active")
           .eq("source_id", sourceId)
+          .order("id")
           .range(from, to),
       "stored LinkedIn listings",
     );
-    const out: Stored = { texts: new Map(), unread: [], settled: new Set() };
+    const out: Stored = { read: new Set(), unread: [], settled: new Set() };
     for (const r of rows) {
       const ext = String(r.external_id);
       const quality = String(r.text_quality ?? "none");
-      if (quality === "full" || quality === "partial") out.texts.set(ext, String(r.description_text ?? ""));
+      if (quality === "full" || quality === "partial") out.read.add(ext);
       else if (r.duplicate_of) out.settled.add(ext);
       else if (r.is_active && ext.startsWith("li:")) {
         out.unread.push({
@@ -322,7 +324,9 @@ export const linkedin = async (source: SourceDefinition): Promise<RawJob[]> => {
   const maxDetail = envInt("LINKEDIN_MAX_DETAIL", 25);
   const pages = envInt("LINKEDIN_PAGES", 3);
   const perRun = Math.min(SEARCHES.length, envInt("LINKEDIN_SEARCHES_PER_RUN", 5));
-  const { texts: known, unread, settled } = await stored(source.id);
+  const { read, unread, settled } = await stored(source.id);
+  /** The texts of the listings found again this pass, filled in once they are known. */
+  let known = new Map<string, string>();
 
   /*
    * A refusal stops the asking, never the keeping. The first version threw
@@ -456,6 +460,8 @@ export const linkedin = async (source: SourceDefinition): Promise<RawJob[]> => {
       .then(() => {}, () => {});
   }
 
+  const again = [...cards.keys()].map((id) => `li:${id}`).filter((id) => read.has(id));
+  known = await storedTexts(source.id, again).catch(() => known);
   for (const c of byUsefulness([...cards.values()])) await keep(c);
 
   const jobs = withEnded([...out.values()], [...asker.state.ended].map((id) => `li:${id}`));

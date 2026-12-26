@@ -59,6 +59,35 @@ export function isConfigured(): boolean {
   );
 }
 
+/** Where the owner sees when the billing period ends. */
+export const SUPABASE_BILLING = "https://supabase.com/dashboard/org/_/billing";
+
+/**
+ * Supabase closes a free project that is over a monthly limit: every request
+ * answers 402 "Service for this project is restricted due to the following
+ * violations: exceed_egress_quota". That in plain words, or null when an error
+ * is any other error.
+ */
+export function databaseClosed(error: string | null | undefined): string | null {
+  const m = /service for this project is restricted(?:.*?violations?:\s*([\w ,]+))?/i.exec(error ?? "");
+  if (!m) return null;
+  if (/egress/i.test(m[1] ?? "")) {
+    return "Supabase has closed the database: this month's free downloads (5 GB) are used up. Nothing is lost, and it opens again by itself when the next billing period starts.";
+  }
+  return `Supabase has closed the database because of a limit on the project (${m[1]?.trim() || "no reason given"}).`;
+}
+
+/**
+ * One tiny read before a long run starts. A closed database was only noticed
+ * at the end, after the run had read 170 sites for nothing (2026-12-26). Any
+ * other error is left to the code that meets it, as before.
+ */
+export async function assertDatabaseOpen(): Promise<void> {
+  const { error } = await supabaseAdmin().from("source_health").select("source_id").limit(1);
+  const closed = databaseClosed(error?.message);
+  if (closed) throw new Error(`${closed} The date: ${SUPABASE_BILLING}`);
+}
+
 /* -------------------------------------------------------------------------- */
 /* row mapping                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -1040,20 +1069,4 @@ export async function sourceReports(): Promise<SourceReport[]> {
         .range(from, to),
     "source_reports",
   );
-}
-
-/** The stored description of each of these postings, for the no-shrink guard in ingest. */
-export async function storedTexts(sourceId: string, externalIds: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const db = supabaseAdmin();
-  for (let i = 0; i < externalIds.length; i += 150) {
-    const { data, error } = await db
-      .from("jobs")
-      .select("external_id,description_text")
-      .eq("source_id", sourceId)
-      .in("external_id", externalIds.slice(i, i + 150));
-    if (error) throw new Error(`stored texts: ${error.message}`);
-    for (const r of data ?? []) if (r.description_text) out.set(String(r.external_id), String(r.description_text));
-  }
-  return out;
 }

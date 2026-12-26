@@ -61,6 +61,18 @@ jobs:
 
       - run: npm ci
 
+      # The posting texts and jury answers this workflow has read before
+      # (text-cache.ts, judge/run.ts), so it downloads only what is new. The
+      # free Supabase plan allows 5 GB of downloads a month (2026-12-26).
+      - name: Restore the saved texts and answers
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            data/cache-texts.json
+            data/cache-answers.json
+          key: db-copy-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: db-copy-
+
       # A button run of the employer boards includes the browser-rendered ones.
       - name: Cache Playwright browsers
         if: inputs.run_id != '' && inputs.scope == 'company'
@@ -100,3 +112,13 @@ jobs:
       - name: AI jury
         if: github.event.repository.private == false
         run: npx tsx scripts/judge.ts --max 40 --deadline-min 15
+
+      # Also after a failure, or every failing run would download it all again.
+      - name: Save the texts and answers for the next run
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            data/cache-texts.json
+            data/cache-answers.json
+          key: db-copy-${{ github.run_id }}-${{ github.run_attempt }}

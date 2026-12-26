@@ -2,6 +2,7 @@ import { reserve } from "../budget";
 import { fetchAllRows, supabaseAdmin } from "../db";
 import { envInt } from "../env";
 import { getText, htmlToText, sleep, toIso } from "../http";
+import { withTexts, type TextRef } from "../text-cache";
 import type { RawJob, SourceDefinition } from "../types";
 
 /**
@@ -124,12 +125,14 @@ export const sabbar = async (source: SourceDefinition): Promise<RawJob[]> => {
       (from, to) =>
         supabaseAdmin()
           .from("jobs")
-          .select("external_id,title,company,location_text,description_text,url,posted_at,closes_at,employment_type")
+          .select("id,external_id,title,company,location_text,text_hash,url,posted_at,closes_at,employment_type")
           .eq("source_id", source.id)
+          .order("id")
           .range(from, to),
       "stored Sabbar jobs",
     );
-    for (const r of rows) {
+    const listedNow = new Set(wanted.map(({ j }) => `sb:${j.id}`));
+    for (const r of await withTexts(rows.filter((x) => listedNow.has(String(x.external_id))) as unknown as Array<TextRef & Record<string, unknown>>)) {
       stored.set(String(r.external_id), {
         sourceId: source.id,
         externalId: String(r.external_id),

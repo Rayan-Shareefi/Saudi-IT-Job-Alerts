@@ -12,6 +12,7 @@ import { detectExperience } from "../src/lib/experience";
 import { jsonObjectIn, parseAnswer, verifyAnswer } from "../src/lib/judge/verify";
 import { perMinuteWait } from "../src/lib/judge/providers";
 import type { Answer, Vote } from "../src/lib/judge/types";
+import { recompute, type StoredRow } from "../src/lib/review";
 import { judgeScope, type ScopeResult } from "../src/lib/scope";
 import { arbitrateScope, decideState, techProgramme, type StateInput } from "../src/lib/state";
 
@@ -197,6 +198,23 @@ check("senior title, no years -> 5+ tab (user, 2026-10-21)", st(input({ title: "
 check("years the rules missed, found by a model -> used", st(input({ experience: detectExperience("SOC Analyst", "Monitor alerts."), votes: [vote("in", { minYears: 6, yearsEvidence: "six years in a SOC" })] })), "hidden:experience_5plus");
 check("out of scope by rules and models -> hidden", st(input({ title: "Software Engineer", scope: rules("out", "leaning"), votes: [vote("out"), vote("out")] })), "hidden:out_of_scope");
 check("models disagree, no senior -> rejected", st(input({ scope: rules("unclear", "leaning"), votes: [vote("in"), vote("out")] })), "hidden:out_of_scope");
+
+// A city only the models found: every search saves the posting's own "unknown"
+// again, and the next review must put it back (2026-12-27: it did so only when
+// the note changed as well, so every other review left "not stated").
+{
+  const found = [vote("in", { riyadh: true, locationEvidence: "Riyadh, KSA" })];
+  const posting = { id: "1", title: "SOC Analyst", company: "Tahakom", url: "https://example.com/1", location_text: null, department: null, description_text: SOC_TEXT, text_hash: null, text_quality: "none", source_kind: "ats", source_id: "s", city: "unknown", posted_at: daysAgo(2), first_seen_at: daysAgo(2), last_refreshed_at: null, closes_at: null, human_override: null, review_state: "pending", hidden_reason: null, decision_note: null, experience_band: "unknown", apply_url: null, duplicate_of: null } as unknown as StoredRow;
+  const review = (row: StoredRow) => recompute(row, found, NOW);
+  const after = (row: StoredRow) => ({ ...row, ...review(row).update }) as StoredRow;
+  const searched = (row: StoredRow) => ({ ...row, city: "unknown" });
+  const told = (row: StoredRow) => [review(row).update.city, review(row).changed];
+  const once = after(posting);
+  check("a city the models found is saved", told(posting), ["riyadh", true]);
+  check("and saved again after the next search", told(searched(once)), ["riyadh", true]);
+  check("also when two reviews came between the searches", told(searched(after(once))), ["riyadh", true]);
+  check("with no search in between there is soon nothing to write", told(after(once)), ["riyadh", false]);
+}
 
 // The user's cases from the board, 2026-10-21.
 {

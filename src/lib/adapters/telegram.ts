@@ -3,6 +3,7 @@ import { fetchAllRows, supabaseAdmin } from "../db";
 import { envInt, envStr } from "../env";
 import { getText, htmlToText, sleep, toIso } from "../http";
 import { imageText, stopOcr } from "../ocr";
+import { withTexts, type TextRef } from "../text-cache";
 import type { RawJob, SourceDefinition } from "../types";
 
 /**
@@ -238,13 +239,14 @@ export const telegram = async (source: SourceDefinition): Promise<RawJob[]> => {
       (from, to) =>
         supabaseAdmin()
           .from("jobs")
-          .select("external_id,title,company,location_text,description_text,url,apply_url,posted_at,closes_at")
+          .select("id,external_id,title,company,location_text,text_hash,url,apply_url,posted_at,closes_at")
           .eq("source_id", source.id)
           .gte("posted_at", since)
+          .order("id")
           .range(from, to),
       "stored Telegram posts",
     );
-    for (const r of rows) {
+    for (const r of await withTexts(rows as unknown as Array<TextRef & Record<string, unknown>>)) {
       stored.set(String(r.external_id), {
         sourceId: source.id,
         externalId: String(r.external_id),

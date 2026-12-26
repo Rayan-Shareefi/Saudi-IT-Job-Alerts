@@ -12,6 +12,9 @@ import type { AlsoOn, ExperienceBand, TrackId } from "./types";
  * choices re-order it instantly without a round trip. The server decides what
  * each tab contains, scores the CV match (it needs the full description,
  * which is never sent to the browser in the list), and attaches saved state.
+ *
+ * This file reads; the page goes through board-cache.ts, which reads once per
+ * change instead of once per visit.
  */
 
 export const BOARD_TABS = ["all", "saved", "company", "linkedin", "boards", "unclassified", "review", "saudi", "senior", "hidden"] as const;
@@ -74,11 +77,11 @@ const PLATFORM_TABS = new Set<BoardTab>(["company", "linkedin", "boards"]);
  * a company site, with LinkedIn as its "also on" copy, or a JSearch result
  * Google found on LinkedIn, counted only as "company" or "job board".
  */
-function onPlatformTab(tab: BoardTab, r: Row): boolean {
-  const kind = String(r.source_kind);
-  const others = ((r.also_on as AlsoOn[]) ?? []).map((a) => ({ kind: a.kind, name: platformName(a.label) }));
-  const listed = ((r.listed_on as string[]) ?? []).map(platformName);
-  const primary = platformOf(kind, String(r.source_label ?? ""), (r.publisher as string) ?? null);
+export function onPlatformTab(tab: BoardTab, job: BoardJob): boolean {
+  const kind = job.sourceKind;
+  const others = job.alsoOn.map((a) => ({ kind: a.kind, name: platformName(a.label) }));
+  const listed = job.listedOn.map(platformName);
+  const primary = platformOf(kind, job.sourceLabel, job.publisher);
   if (tab === "company") return COMPANY_KINDS.includes(kind) || others.some((o) => COMPANY_KINDS.includes(o.kind));
   if (tab === "linkedin") {
     const isLinkedIn = (name: string) => name.startsWith("LinkedIn");
@@ -162,52 +165,53 @@ export async function savedMap(): Promise<Map<string, { savedAt: string; applied
   }
 }
 
-/** Which rows a tab holds. Every tab except Saved shows only primaries. */
-export async function loadBoard(tab: BoardTab): Promise<BoardJob[]> {
+/** What one read covers. The four tabs of verified vacancies share one, divided by onPlatformTab. */
+export type Section = "show" | Exclude<BoardTab, "all" | "company" | "linkedin" | "boards">;
+
+export const sectionOf = (tab: BoardTab): Section => (tab === "all" || PLATFORM_TABS.has(tab) ? "show" : (tab as Section));
+
+/**
+ * The postings of one section, CV match included, saved state not. Every
+ * section except Saved holds only primaries; Saved is the jobs in `savedIds`.
+ */
+export async function readSection(section: Section, savedIds: string[] = []): Promise<BoardJob[]> {
   const db = supabaseRead();
-  const saved = await savedMap();
+  // The descriptions are most of the download, and only the CV match reads
+  // them: not asked for when there is no CV, nor for the hidden tab (no
+  // scoring there).
+  const profile = section === "hidden" ? null : await loadProfile();
+  const columns = profile ? `${LIST_COLUMNS},description_text` : LIST_COLUMNS;
 
   let rows: Row[];
-  if (tab === "saved") {
+  if (section === "saved") {
     // Saved jobs are never removed by a rule: shown whatever their state,
     // active or not, so an expired application stays on the list, labelled.
-    const ids = [...saved.keys()];
     rows = [];
-    for (let i = 0; i < ids.length; i += 200) {
-      const { data, error } = await db.from("jobs").select(`${LIST_COLUMNS},description_text`).in("id", ids.slice(i, i + 200));
+    for (let i = 0; i < savedIds.length; i += 200) {
+      const { data, error } = await db.from("jobs").select(columns).in("id", savedIds.slice(i, i + 200));
       if (error) throw new Error(`saved jobs: ${error.message}`);
-      rows.push(...(data ?? []));
+      rows.push(...((data ?? []) as unknown as Row[]));
     }
   } else {
     rows = await fetchAllRows<Row>((from, to) => {
-      // The hidden tab never needs the description (no CV scoring there).
-      let q = db
-        .from("jobs")
-        .select(tab === "hidden" ? LIST_COLUMNS : `${LIST_COLUMNS},description_text`)
-        .eq("is_active", true)
-        .is("removed_at", null)
-        .is("duplicate_of", null);
-      // Platform tabs are filtered below, by membership (onPlatformTab).
-      if (tab === "all" || PLATFORM_TABS.has(tab)) q = q.eq("review_state", "show");
+      let q = db.from("jobs").select(columns).eq("is_active", true).is("removed_at", null).is("duplicate_of", null);
+      if (section === "show") q = q.eq("review_state", "show");
       // "pending" only exists between a run's write and its recompute; if a run
       // stops in between, those postings must still be visible somewhere.
-      if (tab === "unclassified") q = q.in("review_state", ["unclassified", "pending"]);
-      if (tab === "review") q = q.eq("review_state", "needs_review");
-      if (tab === "senior") q = q.eq("review_state", "hidden").eq("hidden_reason", "experience_5plus");
-      if (tab === "saudi") q = q.eq("review_state", "hidden").eq("hidden_reason", "ksa_no_city");
-      if (tab === "hidden") q = q.eq("review_state", "hidden").not("hidden_reason", "in", "(experience_5plus,ksa_no_city)");
-      return q.order("first_seen_at", { ascending: false }).range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
-    }, `board ${tab}`);
-    if (PLATFORM_TABS.has(tab)) rows = rows.filter((r) => onPlatformTab(tab, r));
+      if (section === "unclassified") q = q.in("review_state", ["unclassified", "pending"]);
+      if (section === "review") q = q.eq("review_state", "needs_review");
+      if (section === "senior") q = q.eq("review_state", "hidden").eq("hidden_reason", "experience_5plus");
+      if (section === "saudi") q = q.eq("review_state", "hidden").eq("hidden_reason", "ksa_no_city");
+      if (section === "hidden") q = q.eq("review_state", "hidden").not("hidden_reason", "in", "(experience_5plus,ksa_no_city)");
+      return q.order("first_seen_at", { ascending: false }).order("id").range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+    }, `board ${section}`);
   }
 
-  const profile = tab === "hidden" ? null : await loadProfile();
   const doubts = await accuracyDoubts();
   return rows.map((r) => {
     const job = toBoardJob(r);
     // The owner's Keep or Hide settles a doubt for good.
     if (!job.humanOverride) job.doubleCheck = doubts.get(job.id) ?? null;
-    job.saved = saved.get(job.id) ?? null;
     if (profile) {
       const m = scoreJob(
         {
@@ -244,34 +248,33 @@ async function accuracyDoubts(): Promise<Map<string, string>> {
   }
 }
 
-/** Counts for the tab bar. One light query, grouped in memory. */
-export async function tabCounts(): Promise<Record<BoardTab, number>> {
-  const counts: Record<BoardTab, number> = { all: 0, saved: 0, company: 0, linkedin: 0, boards: 0, unclassified: 0, review: 0, saudi: 0, senior: 0, hidden: 0 };
-  try {
-    const rows = await fetchAllRows<Row & { review_state: string; hidden_reason: string | null }>(
-      (from, to) =>
-        supabaseRead()
-          .from("jobs")
-          .select("review_state,hidden_reason,source_kind,source_label,publisher,also_on,listed_on")
-          .eq("is_active", true)
-          .is("removed_at", null)
-          .is("duplicate_of", null)
-          .range(from, to),
-      "tab counts",
-    );
-    for (const r of rows) {
-      if (r.review_state === "show") {
-        counts.all++;
-        for (const tab of PLATFORM_TABS) if (onPlatformTab(tab, r)) counts[tab]++;
-      } else if (r.review_state === "unclassified" || r.review_state === "pending") counts.unclassified++;
-      else if (r.review_state === "needs_review") counts.review++;
-      else if (r.review_state === "hidden" && r.hidden_reason === "experience_5plus") counts.senior++;
-      else if (r.review_state === "hidden" && r.hidden_reason === "ksa_no_city") counts.saudi++;
-      else if (r.review_state === "hidden") counts.hidden++;
-    }
-    counts.saved = (await savedMap()).size;
-  } catch {
-    /* counts are decoration; the board still renders */
+export const NO_COUNTS: Record<BoardTab, number> = { all: 0, saved: 0, company: 0, linkedin: 0, boards: 0, unclassified: 0, review: 0, saudi: 0, senior: 0, hidden: 0 };
+
+/** Counts for the tab bar, Saved aside. One light query, grouped in memory. */
+export async function readCounts(): Promise<Record<BoardTab, number>> {
+  const counts = { ...NO_COUNTS };
+  const rows = await fetchAllRows<Row & { review_state: string; hidden_reason: string | null }>(
+    (from, to) =>
+      supabaseRead()
+        .from("jobs")
+        .select("review_state,hidden_reason,source_kind,source_label,publisher,also_on,listed_on")
+        .eq("is_active", true)
+        .is("removed_at", null)
+        .is("duplicate_of", null)
+        .order("id")
+        .range(from, to),
+    "tab counts",
+  );
+  for (const r of rows) {
+    if (r.review_state === "show") {
+      counts.all++;
+      const job = toBoardJob(r);
+      for (const tab of PLATFORM_TABS) if (onPlatformTab(tab, job)) counts[tab]++;
+    } else if (r.review_state === "unclassified" || r.review_state === "pending") counts.unclassified++;
+    else if (r.review_state === "needs_review") counts.review++;
+    else if (r.review_state === "hidden" && r.hidden_reason === "experience_5plus") counts.senior++;
+    else if (r.review_state === "hidden" && r.hidden_reason === "ksa_no_city") counts.saudi++;
+    else if (r.review_state === "hidden") counts.hidden++;
   }
   return counts;
 }

@@ -133,6 +133,7 @@ its own board added (`discover-employers`).
 | A wrong job is shown | Same | Hide it |
 | GitHub email "All jobs have failed" | A workflow failed | Open the run on GitHub, Actions tab; the failing step says why |
 | Supabase says the project is paused | Free projects pause after a week with no activity | Restore it from the Supabase dashboard (it should never happen while the schedule runs) |
+| The board says it is paused and every run fails with "Supabase has closed the database" | The free plan's 5 GB of downloads a month are used up (2026-12-26) | Wait. It opens again by itself when the next billing period starts; the date is on the Supabase dashboard under Billing. Nothing is lost. See trap 30 |
 
 ## Keys and where they live (never paste them into a chat)
 
@@ -181,7 +182,8 @@ adapter (fetch)  ->  enrich: full text, experience, company key, apply route
 
 `npm run reclassify` recomputes every state from stored rows with no fetching
 and no model calls; `npm run dedupe` rebuilds duplicate groups. Both are safe
-to run any time and run at the end of every ingest.
+to run any time and run at the end of every ingest - on the laptop once per
+cycle, at the start of the jury step.
 
 ## The checker
 
@@ -239,7 +241,7 @@ then `npm run reclassify -- --dry` and read the "moves" before applying.
 | `src/lib/classify.ts` | City, tracks, closing date | `test:location` | 19 |
 | `src/lib/experience.ts` | Years required, with the sentence | `test:experience` | 61 |
 | `src/lib/scope.ts` | Cybersecurity / cloud? | `test:scope` | 73 |
-| `src/lib/judge/*`, `src/lib/state.ts` | Jury, evidence check, arbiter | `test:judge` | 98 |
+| `src/lib/judge/*`, `src/lib/state.ts` | Jury, evidence check, arbiter | `test:judge` | 102 |
 | `src/lib/dedupe.ts` | One card per vacancy | `test:dedupe` | 19 |
 | `src/lib/adapters/linkedin*.ts` | LinkedIn listings and posts | `test:linkedin` | 37 |
 | `src/lib/digest.ts` | Email sender handling | `test:digest` | 13 |
@@ -248,10 +250,12 @@ then `npm run reclassify -- --dry` and read the "moves" before applying.
 | `src/lib/recommended-company.ts` | "Recommended Company" badge | `test:badges` | 18 |
 | `src/lib/ai-reader.ts` | AI page reader: grounding, the link to a list | `test:ai-reader` | 18 |
 | `src/lib/adapters/serpapi.ts` | Google Jobs through SerpApi | `test:serpapi` (mock) | 14 |
+| `src/lib/text-cache.ts`, `src/lib/disk-copy.ts`, `loadJudgements` | What each machine keeps instead of downloading it again; a closed database | `test:copies` (mock) | 36 |
 | `scripts/accuracy-check.ts` | Weekly re-read of shown jobs ("Double-check" badge, one email) | - | live |
 
 Other key files: `src/lib/review.ts` (recompute states), `src/lib/board.ts`
-(what each tab holds), `src/lib/runs.ts` (run tracking for the buttons),
+(what each tab holds), `src/lib/board-cache.ts` (the website's copy of it, read
+again only after a change), `src/lib/runs.ts` (run tracking for the buttons),
 `src/lib/budget.ts` (free quotas), `src/lib/alerts.ts` (instant emails),
 `scripts/local-worker.ts` (the laptop), `scripts/coop-watch.ts`,
 `scripts/discover-employers.ts`, `scripts/diagnose-sources.ts` (Site report).
@@ -260,7 +264,7 @@ Other key files: `src/lib/review.ts` (recompute states), `src/lib/board.ts`
 
 ```bash
 npm run verify            # live end-to-end checks
-npm run test              # every suite above (782 cases)
+npm run test              # every suite above (822 cases)
 npm run reclassify        # recompute states (no fetching, no model calls); --dry to preview
 npm run dedupe            # rebuild duplicate groups; --dry to preview
 npm run judge             # run the AI jury; --max N, --deadline-min N
@@ -398,6 +402,19 @@ npm run fix:bytes         # repair regex escapes mangled by shell edits
     (21:00 UTC the day before) on the laptop - so a posting left the board
     at the start of its last day (an Elm co-op post, 2026-11-04). Dates now
     end at 23:59:59 Riyadh time (`deadlineEnd`); the stored ones were moved.
+30. **Downloads are a monthly quota too.** Supabase's free plan allows 5 GB out
+    of the database a month, then closes the project (HTTP 402) until the next
+    billing period: on 2026-12-26 every run failed and the board was empty.
+    Each search, duplicate check, review and jury pass downloaded every posting
+    with its text, and each page view its tab's: about 50 MB for one quiet
+    laptop cycle on a made-up board of 1,370 postings, now 1.4 MB, and 600 KB
+    for one page view, now 1 KB until something changes. A machine downloads a text
+    once (`text-cache.ts`, in `data/cache-texts.json`; GitHub keeps the file
+    between runs with actions/cache), the jury's answers once, and the website
+    reads the board once per change. So never select `description_text` for
+    many rows, use `withTexts`; pass the `rows` on instead of loading them
+    again; and run `npm run verify` after a change, not in a loop - it
+    downloads the board several times.
 
 ## State on 2026-10-15
 

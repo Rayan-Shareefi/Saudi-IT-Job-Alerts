@@ -1,4 +1,5 @@
 import { supabaseAdmin, fetchAllRows } from "../db";
+import { readCopy, saveOnExit } from "../disk-copy";
 import { judgeScope, type ScopeResult } from "../scope";
 import { arbitrateScope } from "../state";
 import { PROMPT_VERSION, jurorPrompt, seniorPrompt, type Example } from "./prompt";
@@ -29,6 +30,8 @@ export interface StoredJudgement {
   model: string;
   role: Role;
   answer: Answer;
+  /** When the database stored it, by its own clock. */
+  created_at?: string;
 }
 
 export interface JudgeRow {
@@ -53,26 +56,72 @@ export function inputOf(row: JudgeRow): JudgeInput {
   };
 }
 
-/** Every stored answer for these texts under the current prompt. */
-export async function loadJudgements(hashes: string[]): Promise<Map<string, StoredJudgement[]>> {
-  const out = new Map<string, StoredJudgement[]>();
-  const unique = [...new Set(hashes.filter(Boolean))];
-  const db = supabaseAdmin();
-  for (let i = 0; i < unique.length; i += 200) {
-    const chunk = unique.slice(i, i + 200);
-    const rows = await fetchAllRows<{ text_hash: string; provider: string; model: string; role: Role; answer: Answer }>(
-      (from, to) =>
-        db
-          .from("judgements")
-          .select("text_hash,provider,model,role,answer")
-          .eq("prompt_version", PROMPT_VERSION)
-          .in("text_hash", chunk)
-          .range(from, to),
-      "judgements",
-    );
-    for (const r of rows) out.set(r.text_hash, [...(out.get(r.text_hash) ?? []), r]);
+/*
+ * This machine's copy of the stored answers (data/cache-answers.json). Answers
+ * are added, hardly ever changed, so once a text's answers are here only the
+ * new ones are asked for; every review used to download all of them. Read from
+ * scratch once a week, for the rare answer that was replaced or removed.
+ */
+interface AnswersCopy {
+  prompt: string;
+  /** The day it was last read from scratch. */
+  day: number;
+  /** created_at of the newest answer held. */
+  newest: string;
+  /** By text hash. An empty list is a text known to have no answer yet. */
+  answers: Record<string, StoredJudgement[]>;
+}
+
+const REFRESH_DAYS = 7;
+/** Looked back past the newest answer held, for one that was being stored at that moment. */
+const OVERLAP_MS = 5 * 60_000;
+let copy: AnswersCopy | null = null;
+
+function openAnswers(): AnswersCopy {
+  const day = Math.floor(Date.now() / 86_400_000);
+  copy ??= readCopy<AnswersCopy>("answers");
+  if (copy?.prompt !== PROMPT_VERSION || !copy.answers || !(day - copy.day < REFRESH_DAYS)) {
+    copy = { prompt: PROMPT_VERSION, day, newest: "", answers: {} };
   }
-  return out;
+  return copy;
+}
+
+/** Every stored answer for these texts under the current prompt, oldest first. */
+export async function loadJudgements(hashes: string[]): Promise<Map<string, StoredJudgement[]>> {
+  const have = openAnswers();
+  const unique = [...new Set(hashes.filter(Boolean))];
+  const unknown = unique.filter((h) => !have.answers[h]);
+
+  type Row = StoredJudgement & { text_hash: string; created_at: string };
+  const db = supabaseAdmin();
+  const query = () => db.from("judgements").select("text_hash,provider,model,role,answer,created_at").eq("prompt_version", PROMPT_VERSION);
+  const rows: Row[] = [];
+  // What was stored since the last look, for the texts held already...
+  if (Object.keys(have.answers).length) {
+    const since = new Date(have.newest ? Date.parse(have.newest) - OVERLAP_MS : 0).toISOString();
+    rows.push(...(await fetchAllRows<Row>((from, to) => query().gte("created_at", since).order("created_at").order("id").range(from, to), "judgements")));
+  }
+  // ...and everything, for the texts asked about for the first time.
+  for (let i = 0; i < unknown.length; i += 200) {
+    const chunk = unknown.slice(i, i + 200);
+    rows.push(...(await fetchAllRows<Row>((from, to) => query().in("text_hash", chunk).order("created_at").order("id").range(from, to), "judgements")));
+  }
+
+  for (const h of unknown) have.answers[h] = [];
+  for (const { text_hash, ...r } of rows) {
+    if (r.created_at > have.newest) have.newest = r.created_at;
+    // A text nobody here has asked about: read in full when somebody does.
+    const list = have.answers[text_hash];
+    if (!list) continue;
+    const same = list.findIndex((s) => s.provider === r.provider && s.model === r.model && s.role === r.role);
+    if (same >= 0) list.splice(same, 1);
+    list.push(r);
+    // The arbiter takes the first usable vote (state.ts), so the order is kept.
+    list.sort((a, b) => ((a.created_at ?? "") < (b.created_at ?? "") ? -1 : 1));
+  }
+  if (unknown.length || rows.length) saveOnExit("answers", () => copy);
+
+  return new Map(unique.filter((h) => have.answers[h]?.length).map((h) => [h, [...have.answers[h]]]));
 }
 
 /**

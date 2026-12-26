@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAuthorised, writeSecret } from "@/lib/auth";
+import { boardChanged } from "@/lib/board-cache";
 import { supabaseAdmin } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
   if (JSON.stringify(p).length > 20_000) return NextResponse.json({ ok: false, error: "profile too large" }, { status: 413 });
   const { error } = await supabaseAdmin().from("user_profile").upsert({ id: "me", profile: p, updated_at: new Date().toISOString() });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  boardChanged();
   return NextResponse.json({ ok: true });
 }
 
@@ -35,5 +37,6 @@ export async function DELETE(req: Request) {
   if (!isAuthorised(req)) return NextResponse.json({ ok: false, error: "That key was not accepted." }, { status: 401 });
   const { error } = await supabaseAdmin().from("user_profile").delete().eq("id", "me");
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  boardChanged();
   return NextResponse.json({ ok: true });
 }
