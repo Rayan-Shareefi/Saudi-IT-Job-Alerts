@@ -27,9 +27,9 @@ export interface CompanySeed {
   /**
    * Further application addresses, where one inbox is not the whole story.
    *
-   * Employers routinely run more than one: SITE takes co-op and trainee
-   * applications at a different address from permanent roles, and sending a
-   * co-op application to the general careers inbox is how it gets ignored.
+   * Employers routinely run more than one: SITE takes trainee applications at
+   * a different address from permanent roles, and sending one to the general
+   * careers inbox is how it gets ignored.
    * The harvester used to find both and keep only the first.
    *
    * `careersEmail` remains the primary; these are additional.
@@ -101,7 +101,7 @@ export function isApplicationAddress(address: string): boolean {
 export function purposeOfMailbox(address: string): string | undefined {
   const box = address.split("@")[0] ?? "";
   if (/co-?op|train(ee|ing)|intern|student|graduate|tamheer|طلاب|تدريب/i.test(box)) {
-    return "Co-op, trainees and internships";
+    return "Trainees and internships";
   }
   if (/career|job|recruit|hiring|hr|talent|employment|cv|resume|وظائف|توظيف/i.test(box)) {
     return "General applications";
@@ -149,7 +149,7 @@ export const COMPANIES: CompanySeed[] = [
   { name: "Ma'aden", careersUrl: "https://careers.maaden.com/gb/en", sector: "energy-industrial", priority: 1, altUrls: ["https://careers.maaden.com/gb/en/jointalentcommunity"] },
   { name: "ACWA Power", careersUrl: "https://careers.acwapower.com/", sector: "energy-industrial", priority: 1 },
   { name: "Saudi Electricity Company", careersUrl: "https://www.se.com.sa/careers", sector: "energy-industrial", priority: 1 },
-  { name: "Petro Rabigh", careersUrl: "https://careers.petrorabigh.com/", sector: "energy-industrial", priority: 3, altUrls: ["https://careers.petrorabigh.com/pages/university-college-co-op-program"] },
+  { name: "Petro Rabigh", careersUrl: "https://careers.petrorabigh.com/", sector: "energy-industrial", priority: 3 },
   { name: "Sipchem", careersUrl: "https://www.sipchem.com/careers", sector: "energy-industrial", priority: 3 },
   { name: "Advanced Petrochemical", careersUrl: "https://careers.advancedpetrochem.com/", sector: "energy-industrial", priority: 3 },
   { name: "Bahri", careersUrl: "https://www.bahri.sa/careers/", sector: "aviation-transport", priority: 2 },
@@ -161,20 +161,20 @@ export const COMPANIES: CompanySeed[] = [
   { name: "Saudi Water Authority", careersUrl: "https://www.swa.gov.sa/en/careers", sector: "government", priority: 3 },
 
   /* --------------------------- telecom & tech ---------------------------- */
-  { name: "stc", careersUrl: "https://careers.stc.com.sa/", sector: "telecom-tech", priority: 1, altUrls: ["https://careers.stc.com.sa/go/Cooperative-Training/7736023/", "https://careers.stc.com.sa/go/Early-Career/7735923/", "https://careers.stc.com.sa/content/COOP/?locale=en_US"] },
+  { name: "stc", careersUrl: "https://careers.stc.com.sa/", sector: "telecom-tech", priority: 1, altUrls: ["https://careers.stc.com.sa/go/Early-Career/7735923/"] },
   // The Trainee board was under the old name "Saudi Telecom Solutions" and
   // was lost when the employer was renamed (2026-11-01 rediscovery).
   { name: "solutions by stc", careersUrl: "https://careers.solutions.com.sa/viewalljobs/", sector: "telecom-tech", priority: 1, altUrls: ["https://careers.solutions.com.sa/go/Trainee/7764123/"] },
   { name: "sirar by stc", careersUrl: "https://www.linkedin.com/company/sirarbystc/jobs/", sector: "security-vendor", priority: 1 },
   { name: "center3", careersUrl: "https://www.center3.com/careers", sector: "telecom-tech", priority: 2 },
   { name: "Mobily", careersUrl: "https://careers.mobily.com.sa/en/sites/opportunities", sector: "telecom-tech", priority: 1 },
-  { name: "Zain KSA", careersUrl: "https://sa.zain.com/about/careers/", sector: "telecom-tech", priority: 1, altUrls: ["https://sa.zain.com/about/join-zain/", "https://sa.zain.com/about/co-op-program/"] },
+  { name: "Zain KSA", careersUrl: "https://sa.zain.com/about/careers/", sector: "telecom-tech", priority: 1, altUrls: ["https://sa.zain.com/about/join-zain/"] },
   { name: "TAWAL", careersUrl: "https://ialegs.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001", sector: "telecom-tech", priority: 2 },
   { name: "Elm", careersUrl: "https://elm.sa/ar/recruitment/sectors/Pages/default.aspx", sector: "telecom-tech", priority: 1 },
   { name: "Thiqah", careersUrl: "https://www.thiqah.sa/en/careers", sector: "telecom-tech", priority: 1 },
   { name: "Takamol Holding", careersUrl: "https://www.takamolholding.com/en/careers", sector: "telecom-tech", priority: 2 },
-  { name: "Tahakom", careersUrl: "https://careers.tahakom.com/", sector: "telecom-tech", priority: 1, altUrls: ["https://careers.tahakom.com/content/Learning-and-Development/?locale=ar_SA", "https://careers.tahakom.com/lp/Cooperative%20Training%20ar/9064f865bd729606/?locale=ar_SA", "https://careers.tahakom.com/go/Fresh-Graduates/7763523/"] },
-  { name: "SITE (Saudi Information Technology Company)", careersUrl: "https://site.sa/en/join-us", sector: "security-vendor", priority: 1, careersEmail: "careers@site.sa", careersEmails: [{ address: "trainee@site.sa", purpose: "Co-op, trainees and internships" }] },
+  { name: "Tahakom", careersUrl: "https://careers.tahakom.com/", sector: "telecom-tech", priority: 1, altUrls: ["https://careers.tahakom.com/content/Learning-and-Development/?locale=ar_SA", "https://careers.tahakom.com/go/Fresh-Graduates/7763523/"] },
+  { name: "SITE (Saudi Information Technology Company)", careersUrl: "https://site.sa/en/join-us", sector: "security-vendor", priority: 1, careersEmail: "careers@site.sa", careersEmails: [{ address: "trainee@site.sa", purpose: "Trainees and internships" }] },
   { name: "NourNet", careersUrl: "https://nour.net.sa/en/careers", sector: "telecom-tech", priority: 2 },
   { name: "Salam (Integrated Telecom)", careersUrl: "https://salam.net/careers", sector: "telecom-tech", priority: 2 },
   { name: "Innovative Solutions", careersUrl: "https://www.is.com.sa/careers", sector: "security-vendor", priority: 2, careersEmail: "careers@is.com.sa" },
@@ -216,7 +216,7 @@ export const COMPANIES: CompanySeed[] = [
   { name: "Zid", careersUrl: "https://zid.sa/en/jobs/", sector: "retail-consumer", priority: 3 },
   { name: "Mrsool", careersUrl: "https://mrsool.co/careers", sector: "retail-consumer", priority: 3 },
   { name: "Sary", careersUrl: "https://sary.zenats.com/en", sector: "retail-consumer", priority: 3 },
-  { name: "Almarai", careersUrl: "https://www.almarai.com/en/careers/", sector: "retail-consumer", priority: 2, altUrls: ["https://career5.successfactors.eu/career?company=AlMaraiP", "https://www.almarai.com/en/careers/employment-application-form", "https://www.almarai.com/en/careers/cooperative-training"] },
+  { name: "Almarai", careersUrl: "https://www.almarai.com/en/careers/", sector: "retail-consumer", priority: 2, altUrls: ["https://career5.successfactors.eu/career?company=AlMaraiP", "https://www.almarai.com/en/careers/employment-application-form"] },
   { name: "Jarir Bookstore", careersUrl: "https://www.jarir.com/about-jarir/job-opportunities", sector: "retail-consumer", priority: 3, altUrls: ["https://www.jarir.com/about-jarir/job-opportunities#"] },
   { name: "Panda Retail", careersUrl: "https://www.panda.com.sa/en/careers", sector: "retail-consumer", priority: 3 },
   { name: "Alshaya Group", careersUrl: "https://www.alshaya.com/en/careers/", sector: "retail-consumer", priority: 3, altUrls: ["https://www.alshaya.com/en/careers/vacancies", "https://www.alshaya.com/en/careers/#getjobOpportunities"] },
@@ -227,8 +227,8 @@ export const COMPANIES: CompanySeed[] = [
   { name: "SDAIA", careersUrl: "https://sdaia.gov.sa/ar/SDAIA/SdaiaStrategies/Pages/EmploymentStrategy.aspx", sector: "government", priority: 1 },
   { name: "National Cybersecurity Authority (NCA)", careersUrl: "https://nca.gov.sa/en/careers/", sector: "government", priority: 1 },
   { name: "Digital Government Authority", careersUrl: "https://dga.gov.sa/ar/join-us", sector: "government", priority: 1 },
-  { name: "Ministry of Communications and IT", careersUrl: "https://careers.mcit.gov.sa/", sector: "government", priority: 2, altUrls: ["https://careers.mcit.gov.sa/ar/saudi-arabia/jobs/%D8%A7%D9%84%D8%AA%D8%AF%D8%B1%D9%8A%D8%A8-%D8%A7%D9%84%D8%AA%D8%B9%D8%A7%D9%88%D9%86%D9%8A-1100084333/"] },
-  { name: "ZATCA", careersUrl: "https://careers.zatca.gov.sa/?locale=ar_SA", sector: "government", priority: 2, altUrls: ["https://careers.zatca.gov.sa/content/Coop-and-Training-Programs-Arabic/?locale=ar_SA"] },
+  { name: "Ministry of Communications and IT", careersUrl: "https://careers.mcit.gov.sa/", sector: "government", priority: 2 },
+  { name: "ZATCA", careersUrl: "https://careers.zatca.gov.sa/?locale=ar_SA", sector: "government", priority: 2 },
   { name: "GOSI", careersUrl: "https://www.gosi.gov.sa/en/careers", sector: "government", priority: 2 },
   { name: "Monshaat", careersUrl: "https://www.monshaat.gov.sa/en/careers", sector: "government", priority: 3 },
   { name: "NUPCO", careersUrl: "https://www.nupco.com/careers-and-training/careers/", sector: "healthcare-insurance", priority: 2 },
@@ -256,8 +256,8 @@ export const COMPANIES: CompanySeed[] = [
   /* -------------------------- consulting & advisory ---------------------- */
   { name: "Accenture", careersUrl: "https://www.accenture.com/sa-en/careers", sector: "consulting", priority: 1, altUrls: ["https://www.accenture.com/sa-en/careers/life-at-accenture/internships-students", "https://www.accenture.com/sa-en/careers/life-at-accenture/entry-level"] },
   { name: "Deloitte Middle East", careersUrl: "https://middleeastjobs.deloitte.com/", sector: "consulting", priority: 1, altUrls: ["https://www.deloitte.com/middle-east/en/careers/deloitte-life/impact-every-day/kiyadat-at-deloitte.html"] },
-  { name: "PwC Middle East", careersUrl: "https://www.pwc.com/m1/en/careers.html", sector: "consulting", priority: 1, altUrls: ["https://www.pwc.com/m1/en/careers/graduates-and-undergraduates-careers.html", "https://www.pwc.com/m1/en/careers/graduates.html", "https://www.pwc.com/m1/en/careers/oman-nationals-careers.html"] },
-  { name: "EY", careersUrl: "https://www.ey.com/en_sa/careers", sector: "consulting", priority: 1 },
+  { name: "PwC Middle East", careersUrl: "https://www.pwc.com/m1/en/careers.html", sector: "consulting", priority: 1, altUrls: ["https://www.pwc.com/m1/en/careers/graduates-and-undergraduates-careers.html", "https://www.pwc.com/m1/en/careers/graduates.html", "https://www.pwc.com/m1/en/careers/oman-nationals-careers.html", "https://careers.pwc.com/search/?q=&locationsearch=Riyadh"] },
+  { name: "EY", careersUrl: "https://www.ey.com/en_sa/careers", sector: "consulting", priority: 1, altUrls: ["https://careers.ey.com/ey/search/?q=&locationsearch=Riyadh"] },
   { name: "KPMG Saudi Arabia", careersUrl: "https://kpmg.com/sa/en/careers.html", sector: "consulting", priority: 1, altUrls: ["https://kpmg.com/sa/en/careers/graduates.html", "https://kpmg.com/sa/en/careers/coop-and-internship-programs.html"] },
   { name: "McKinsey & Company", careersUrl: "https://www.mckinsey.com/careers/home", sector: "consulting", priority: 2 },
   { name: "Boston Consulting Group", careersUrl: "https://careers.bcg.com/global/en/search-results", sector: "consulting", priority: 2, altUrls: ["https://careers.bcg.com/global/en/early-careers", "https://careers.bcg.com/global/en/internship-opportunities", "https://careers.bcg.com/global/en/on-campus"] },
@@ -313,7 +313,7 @@ export const COMPANIES: CompanySeed[] = [
 
   /* --------------------------- security vendors -------------------------- */
   { name: "Palo Alto Networks", careersUrl: "https://jobs.paloaltonetworks.com/en", sector: "security-vendor", priority: 1, altUrls: ["https://jobs.paloaltonetworks.com/early-in-career", "https://jobs.paloaltonetworks.com/en/Must-Know-Facts-from-an-Early-Career-Product-Manager", "https://paloaltonetworks.wd5.myworkdayjobs.com/en-US/panwexternalcareers/introduceYourself?clientRequestID=06f06ca6dae2441d99391ed600fc2265"] },
-  { name: "Fortinet", careersUrl: "https://www.fortinet.com/corporate/careers", sector: "security-vendor", priority: 1, altUrls: ["https://www.fortinet.com/customers/coop"] },
+  { name: "Fortinet", careersUrl: "https://www.fortinet.com/corporate/careers", sector: "security-vendor", priority: 1 },
   { name: "CrowdStrike", careersUrl: "https://www.crowdstrike.com/en-us/careers/", sector: "security-vendor", priority: 1, careersEmail: "recruiting@crowdstrike.com", altUrls: ["https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers/page/56040874354a1000d20c322b45450000", "https://www.crowdstrike.com/en-us/careers/university-interns/"] },
   { name: "Splunk", careersUrl: "https://careers.cisco.com/global/en/splunk/india", sector: "security-vendor", priority: 2 },
   { name: "Check Point Software", careersUrl: "https://careers.checkpoint.com/index.php?m=cpcareers&a=search", sector: "security-vendor", priority: 2 },
@@ -509,10 +509,9 @@ export const COMPANIES: CompanySeed[] = [
   { name: "Group-IB", careersUrl: "https://www.group-ib.com/careers/", sector: "security-vendor", priority: 3, altUrls: ["https://www.group-ib.com/careers/internship/", "https://www.group-ib.com/careers/#vacancies"] },
   { name: "Infoblox", careersUrl: "https://www.infoblox.com/company/careers/", sector: "security-vendor", priority: 3, altUrls: ["https://efpv.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/join-talent-community"] },
 
-  /* ------------- heavy co-op / graduate intake in Saudi ------------------- */
+  /* ------------- heavy graduate intake in Saudi --------------------------- */
   /* Oilfield services and industrial primes run the largest structured        */
-  /* cooperative-training and graduate-development intakes in the Kingdom,     */
-  /* and most take engineering and IT students every semester.                 */
+  /* graduate-development and internship intakes in the Kingdom.               */
   { name: "SLB", careersUrl: "https://careers.slb.com/", sector: "energy-industrial", priority: 2, altUrls: ["https://careers.slb.com/early-careers", "https://careers.slb.com/early-careers/internships", "https://careers.slb.com/experienced-roles"] },
   { name: "Halliburton", careersUrl: "https://jobs.halliburton.com/", sector: "energy-industrial", priority: 2, altUrls: ["https://jobs.halliburton.com/content/students-and-recent-graduates/?locale=en_US"] },
   { name: "Baker Hughes", careersUrl: "https://careers.bakerhughes.com/global/en", sector: "energy-industrial", priority: 2, altUrls: ["https://careers.bakerhughes.com/global/en/Early-Careers-BakerHughes"] },
@@ -635,7 +634,7 @@ export const COMPANIES: CompanySeed[] = [
   { name: "Etihad Etisalat Digital", careersUrl: "https://careers.mobily.com.sa/en/sites/opportunities", sector: "telecom-tech", priority: 2 },
   { name: "Rakiza", careersUrl: "https://rakiza.sa/careers", sector: "telecom-tech", priority: 3 },
   { name: "Nasdaq Gulf Technology", careersUrl: "https://www.nasdaq.com/about/careers", sector: "global-tech", priority: 3 },
-  { name: "Zain Business", careersUrl: "https://sa.zain.com/about/careers/", sector: "telecom-tech", priority: 2, altUrls: ["https://sa.zain.com/about/join-zain/", "https://sa.zain.com/about/co-op-program/"] },
+  { name: "Zain Business", careersUrl: "https://sa.zain.com/about/careers/", sector: "telecom-tech", priority: 2, altUrls: ["https://sa.zain.com/about/join-zain/"] },
   { name: "Integrated Digital Systems", careersUrl: "https://www.ids.com.sa/careers", sector: "telecom-tech", priority: 3 },
 
   /* -- healthcare, education, services -- */
@@ -701,7 +700,7 @@ export const COMPANIES: CompanySeed[] = [
   { name: "Nutanix Arabia", careersUrl: "https://careers.nutanix.com/en/", sector: "global-tech", priority: 3, careersEmail: "recruiting@nutanix.com" },
   { name: "Cohesity", careersUrl: "https://www.cohesity.com/careers/", sector: "global-tech", priority: 3, altUrls: ["https://www.cohesity.com/careers/university-and-internship-program/"] },
   { name: "Rubrik", careersUrl: "https://www.rubrik.com/company/careers", sector: "global-tech", priority: 3 },
-  { name: "Fortinet Saudi", careersUrl: "https://www.fortinet.com/corporate/careers", sector: "security-vendor", priority: 2, altUrls: ["https://www.fortinet.com/customers/coop"] },
+  { name: "Fortinet Saudi", careersUrl: "https://www.fortinet.com/corporate/careers", sector: "security-vendor", priority: 2 },
   { name: "Mimecast", careersUrl: "https://careers.mimecast.com/en/", sector: "security-vendor", priority: 3, careersEmail: "careers@mimecast.com", altUrls: ["https://careers.mimecast.com/en/teams/early-careers/"] },
   { name: "Cloudera Saudi", careersUrl: "https://cloudera.wd5.myworkdayjobs.com/External_Career", sector: "global-tech", priority: 3 },
   { name: "Red Hat Saudi", careersUrl: "https://www.redhat.com/en/jobs", sector: "global-tech", priority: 2 },

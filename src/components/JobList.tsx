@@ -615,7 +615,6 @@ function JobModal({
               <ClosingBadge job={job} />
               <FreshBadge job={job} />
               {job.sourceKind === "ats" && <Badge tone="accent">Direct from employer</Badge>}
-              {job.experienceBand === "coop" && <Badge tone="warn">Co-op</Badge>}
               {job.experienceBand === "internship" && <Badge tone="warn">Internship</Badge>}
             </div>
             <h2
@@ -770,7 +769,6 @@ function JobRow({
             <ClosingBadge job={job} />
             <FreshBadge job={job} />
             {job.sourceKind === "ats" && !compact && <Badge tone="accent">Direct from employer</Badge>}
-            {job.experienceBand === "coop" && <Badge tone="warn">Co-op</Badge>}
             {job.experienceBand === "internship" && <Badge tone="warn">Internship</Badge>}
             {job.experienceBand === "0" && <Badge tone="info">No experience</Badge>}
             {job.experienceBand === "1-2" && <Badge tone="info">1-2 yrs</Badge>}
@@ -1028,9 +1026,7 @@ export function JobList({
           // than a lot of scrolling.
           const unseen = group.jobs.filter((j) => !viewed.has(j.id)).length;
           const tracks = [...new Set(group.jobs.map((j) => j.primaryTrack))].slice(0, 3);
-          const students = group.jobs.filter(
-            (j) => j.experienceBand === "coop" || j.experienceBand === "internship",
-          ).length;
+          const interns = group.jobs.filter((j) => j.experienceBand === "internship").length;
           const fresh = group.jobs.filter(
             (j) => hoursSince(effectivePostedAt(j).iso) <= FRESH_HOURS,
           ).length;
@@ -1074,7 +1070,7 @@ export function JobList({
                       {fresh} new
                     </Badge>
                   )}
-                  {students > 0 && <Badge tone="warn">{students} co-op / intern</Badge>}
+                  {interns > 0 && <Badge tone="warn">{interns} intern</Badge>}
                   {unseen === 0 && <Badge>All viewed</Badge>}
                 </div>
 

@@ -4,7 +4,7 @@ import type { ApplyKind } from "./types";
  * Where "Apply" actually goes, and what kind of route that is.
  *
  * The user asked for a badge on postings that apply through a form (Google
- * Forms and the like): those are usually a one-off intake - a co-op batch, a
+ * Forms and the like): those are usually a one-off intake - an internship, a
  * bootcamp, a graduate programme - that closes without notice, so they are
  * time-sensitive in a way an ATS requisition is not.
  */

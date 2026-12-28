@@ -1,11 +1,11 @@
 /**
  * Finds every application address an employer publishes, not just the first.
  *
- * Employers routinely run more than one inbox: SITE takes co-op and trainee
+ * Employers routinely run more than one inbox: SITE takes trainee
  * applications at a different address from permanent roles. The original
  * harvester collected all the candidates and then returned `preferred ?? undefined`
- * - so the second address was found, and thrown away. A co-op application sent
- * to the general careers inbox is a co-op application that gets ignored.
+ * - so the second address was found, and thrown away. An application sent to
+ * the wrong inbox is one that gets ignored.
  *
  * Writes data/email-harvest.json. Apply with `npm run emails:apply`.
  *
@@ -168,10 +168,10 @@ async function main(): Promise<void> {
     console.log(`new addresses found      : ${extraCount}`);
     console.log(`unreachable              : ${findings.filter((f) => f.status === "unreachable").length}`);
 
-    const coop = withNew.flatMap((f) => f.discovered).filter((d) => /co-?op|train|intern|student|graduate/i.test(d.address));
-    if (coop.length > 0) {
-      console.log(`\nco-op / trainee inboxes found (${coop.length}):`);
-      for (const c of coop.slice(0, 15)) console.log(`  ${c.address}`);
+    const early = withNew.flatMap((f) => f.discovered).filter((d) => /train|intern|student|graduate/i.test(d.address));
+    if (early.length > 0) {
+      console.log(`\ntrainee / graduate inboxes found (${early.length}):`);
+      for (const c of early.slice(0, 15)) console.log(`  ${c.address}`);
     }
 
     console.log(`\nwrote data/email-harvest.json - apply with npm run emails:apply`);

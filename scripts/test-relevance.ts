@@ -75,7 +75,7 @@ const MUST_KEEP: Array<[string, string]> = [
   ["Senior SOC Analyst", "core"],
   ["Junior Security Analyst", "core"],
   ["Cyber Security Intern", "core"],
-  ["Co-op Trainee — Information Security", "co-op, the point of the board"],
+  ["Co-op Trainee — Information Security", "stored, then hidden as a co-op (state.ts), so it is not taken for a new job at every search"],
   ["Software Engineer", "core"],
   ["AI Native Software Engineer", "core"],
   ["Full-Stack Developer (React/Node)", "core"],
@@ -96,6 +96,9 @@ const MUST_KEEP: Array<[string, string]> = [
   ["Digital Transformation Manager", "core"],
   ["أخصائي دعم تقنية المعلومات", "Arabic: IT support specialist"],
   ["مهندس أمن سيبراني", "Arabic: cybersecurity engineer"],
+  ["محلل الامن السيبراني", "the same without the hamza, as most Saudi posts write it"],
+  ["أخصائي أمن السحابة", "Arabic: cloud security specialist"],
+  ["مهندس الأمن السحابي", "Arabic: cloud security engineer"],
 ];
 
 function main(): void {

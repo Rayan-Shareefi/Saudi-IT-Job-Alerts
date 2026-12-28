@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cronAuthorised } from "@/lib/auth";
-import { sendDigest } from "@/lib/digest";
+import { daysToCover, sendDigest } from "@/lib/digest";
 import { envStr } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
-  const days = Number(url.searchParams.get("days") ?? 3);
   try {
+    const days = Number(url.searchParams.get("days") ?? (await daysToCover()));
     const outcome = await sendDigest({ days, appUrl: envStr("APP_URL") ?? url.origin });
     return NextResponse.json(outcome, { status: outcome.ok ? 200 : 500 });
   } catch (err) {

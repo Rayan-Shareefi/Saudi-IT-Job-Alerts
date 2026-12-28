@@ -3,7 +3,7 @@ import { queryJobs } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-/** JSON feed of the same data the dashboard shows. */
+/** JSON feed of the same data the dashboard shows, without the descriptions (/api/jobs/<id> has one posting's). */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const list = (k: string) => (url.searchParams.get(k) ?? "").split(",").filter(Boolean);
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
       sinceDays: url.searchParams.get("sinceDays")
         ? Number(url.searchParams.get("sinceDays"))
         : undefined,
-      limit: Number(url.searchParams.get("limit") ?? 50),
+      limit: Math.min(Number(url.searchParams.get("limit") ?? 50), 200),
       offset: Number(url.searchParams.get("offset") ?? 0),
       sort: (url.searchParams.get("sort") as "newest" | "posted" | "company") ?? "newest",
     });

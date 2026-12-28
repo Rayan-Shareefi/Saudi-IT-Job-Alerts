@@ -185,7 +185,9 @@ export type HiddenReason =
   | "closed"
   | "human"
   /** In Saudi Arabia, the city not stated: the "Saudi Arabia" tab. */
-  | "ksa_no_city";
+  | "ksa_no_city"
+  /** Co-op training: on no tab at all, Hidden included (coop.ts). */
+  | "coop";
 
 /** A row as stored and as served to the client. */
 export interface JobRecord extends EnrichedJob {

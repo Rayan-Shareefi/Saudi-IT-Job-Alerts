@@ -3,7 +3,8 @@
  * giga-project employers sit on one of these four, and they publish to their
  * own tenant well before anything reaches a public board.
  */
-import { getJson, getText, htmlToText, mapLimit, toIso } from "../http";
+import { getJson, getText, htmlToText, mapLimit, request, toIso } from "../http";
+import { judgeRelevance } from "../relevance";
 import type { RawJob, SourceDefinition } from "../types";
 import type { Adapter } from "./ats";
 
@@ -221,65 +222,200 @@ export const oraclecloud: Adapter = async (source) => {
 
 /* ------------------------------- SAP SuccessFactors ---------------------- */
 
-/**
- * handle: full career-site search URL. SF renders server-side, so the listing
- * markup is parsed rather than an API called. Layouts vary by tenant, so this
- * matches the two anchor shapes SF has shipped rather than one rigid selector.
+/*
+ * An employer on SuccessFactors has two addresses. The login portal, which
+ * its careers page links to (career23.sapsf.com/career?company=acwapowerc),
+ * draws its list with scripts and reads as empty. The public career site
+ * (careers.acwapower.com) has a plain /search/ page. Discovery only ever
+ * found the portals, so ACWA Power, Alfanar (108 jobs in Riyadh), Alstom,
+ * SAP and the rest looked like employers with nothing open - Alstom had a
+ * "Project Cybersecurity Manager" in Riyadh - until 2026-12-27. A portal's own
+ * job-search address leads to the public site, so either address works here.
  */
-export const successfactors: Adapter = async (source) => {
-  const base = new URL(source.handle).origin;
-  const out: RawJob[] = [];
-  const seen = new Set<string>();
+const SEARCH_PAGE = /\/search\/?(?:\?|$)/i;
+const PORTAL = /^(https?:\/\/[^/?#]+)\/+careers?\?(?:[^#]*&)?(?:career_)?company=([A-Za-z0-9_]+)/i;
 
-  /*
-   * Every results page, not just the first. These career sites show 25 jobs
-   * a page and take the rest with `startrow` (the user, 2026-10-21: "the
-   * first page only shows 10 jobs, the second page shows another 10"). Stops
-   * at the first page that adds nothing new, or after 12 pages.
-   */
-  for (let pageNo = 0; pageNo < 12; pageNo++) {
-    const before = out.length;
-    const url = pageNo === 0 ? source.handle : withStartRow(source.handle, out.length);
-    const html = await getText(url).catch((err) => {
-      if (pageNo === 0) throw err;
-      return "";
-    });
-    readSuccessFactorsPage(html, base, source, seen, out);
-    if (out.length === before) break;
-  }
-  return out;
-};
-
-function withStartRow(handle: string, startrow: number): string {
-  const u = new URL(handle);
-  u.searchParams.set("startrow", String(startrow));
-  return u.toString();
+/** The job search of the public career site this page belongs to; null for any other page. */
+export function careerSiteSearch(html: string, pageUrl: string): string | null {
+  if (!/rmkcdn/i.test(html) || !/\bj2w\./.test(html)) return null;
+  // The newer design draws its list in the browser (Wipro): the browser reads those.
+  if (/rmk-jobs-search/.test(html)) return null;
+  const path = html.match(/(?:href|action)="((?:\/[\w-]+)?\/search\/)[?"]/i)?.[1] ?? "/search/";
+  return new URL(path, pageUrl).href;
 }
 
-function readSuccessFactorsPage(html: string, base: string, source: SourceDefinition, seen: Set<string>, out: RawJob[]): void {
-  const anchorRe =
-    /<a[^>]+href="([^"]*\/job\/[^"]*?)"[^>]*>([\s\S]{0,300}?)<\/a>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = anchorRe.exec(html)) !== null) {
-    const href = m[1].startsWith("http") ? m[1] : `${base}${m[1]}`;
-    const title = htmlToText(m[2]).trim();
-    if (!title || title.length < 3 || seen.has(href)) continue;
-    seen.add(href);
-    // SF puts the location in a sibling cell; grab the surrounding row text.
-    const rowStart = Math.max(0, m.index - 400);
-    const context = htmlToText(html.slice(rowStart, m.index + m[0].length + 400));
+export interface CareerSiteRow {
+  title: string;
+  url: string;
+  place: string;
+  date: string | null;
+  department: string | null;
+}
+
+/** Readable text without the full stops htmlToText puts around blocks (".NET" keeps its own). */
+const words = (html: string | undefined): string => htmlToText(html ?? "").replace(/^(?:\.(?=\s|$)|\s)+|[.\s]+$/g, "");
+
+/** A date without a time, as the same moment on the laptop and on GitHub. */
+function dayOf(text: string): string | null {
+  const iso = toIso(/\d:\d\d|UTC|Z$/.test(text) ? text : text.trim() + " UTC");
+  return iso ? iso.slice(0, 10) + "T00:00:00.000Z" : null;
+}
+
+/** One page of results. Two layouts: a table of rows, and tiles. */
+export function readCareerSitePage(html: string, pageUrl: string): { total: number; rows: CareerSiteRow[] } {
+  // Nothing matched: the site then lists its newest jobs from anywhere in the
+  // world. The notice is known by its picture; its wording is translated.
+  if (/id="attention-img"/.test(html)) return { total: 0, rows: [] };
+  const rows: CareerSiteRow[] = [];
+  for (const [block] of html.matchAll(/<tr class="data-row[\s\S]*?<\/tr>|<li class="job-tile[\s\S]*?<\/li>/g)) {
+    const link = block.match(/<a\b[^>]*\bhref="([^"]*\/job\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    const title = words(link?.[2]);
+    if (!link || title.length < 3) continue;
+    rows.push({
+      title,
+      url: new URL(link[1].replace(/&amp;/g, "&"), pageUrl).href,
+      place: words(block.match(/<span class="jobLocation">([^<]*)|section-location-value"[^>]*>([^<]*)/)?.slice(1).find(Boolean)),
+      date: dayOf(words(block.match(/<span class="jobDate[^"]*">([^<]*)/)?.[1])),
+      department: words(block.match(/<span class="jobDepartment">([^<]*)/)?.[1]) || null,
+    });
+  }
+  const total = Number(html.match(/class="paginationLabel"[^>]*>[^<]*<b>[^<]*<\/b>[^<]*<b>([\d,. ]+)<\/b>/)?.[1].replace(/\D/g, "") ?? 0);
+  return { total: Math.max(total, rows.length), rows };
+}
+
+/**
+ * "Dhahran, 04, SA, 31952" -> "Dhahran, Saudi Arabia"; null when the country
+ * given is another one ("Bangalore, IN"), which reads as no known place.
+ */
+export function careerSitePlace(place: string): string | null {
+  const parts = place.split(",").map((p) => p.trim()).filter((p) => p && !/^[\d\s-]+$/.test(p));
+  const country = parts.filter((p) => /^[A-Z]{2}$/.test(p)).pop();
+  if (!country) return parts.join(", ");
+  if (country !== "SA") return null;
+  return [...parts.filter((p) => !/^[A-Z]{2}$/.test(p)), "Saudi Arabia"].join(", ");
+}
+
+/** What the job's own page adds: the full text, the dates, and the place where the list gave none. */
+export function readCareerSiteJob(html: string): { text: string; postedAt: string | null; closesAt: string | null; place: string } {
+  const prop = (name: string) => html.match(new RegExp('itemprop="' + name + '"[^>]*content="([^"]*)"', "i"))?.[1] ?? "";
+  const at = html.lastIndexOf("<", html.search(/itemprop="description"/i));
+  const tag = at >= 0 ? html.slice(at + 1).match(/^\w+/)?.[0] : undefined;
+  let end = at;
+  if (tag) {
+    // Up to the element's own closing tag: the description holds more of the same kind.
+    const same = new RegExp("<(/?)" + tag + "\\b", "gi");
+    same.lastIndex = at;
+    let depth = 0;
+    for (let m = same.exec(html); m; m = same.exec(html)) {
+      depth += m[1] ? -1 : 1;
+      end = m.index;
+      if (depth === 0) break;
+    }
+  }
+  return {
+    text: tag ? words(html.slice(at, end)) : "",
+    postedAt: prop("datePosted") ? dayOf(prop("datePosted")) : null,
+    closesAt: toIso(prop("validThrough")),
+    place: prop("streetAddress") || [prop("addressLocality"), prop("addressCountry")].filter(Boolean).join(", "),
+  };
+}
+
+/** Programmes name no role; their page says which fields they take. */
+const PROGRAMME = /\b(?:program(?:me)?s?|graduates?|trainees?|traineeship|intern(?:ship)?s?|fresh|tamheer|young professionals?)\b|برنامج|تدريب|خريج|تمهير/i;
+
+async function readCareerSite(source: SourceDefinition, search: string): Promise<RawJob[]> {
+  const rows = new Map<string, CareerSiteRow>();
+  const ask = async (place: string): Promise<void> => {
+    for (let page = 0, start = 0; page < 12; page++) {
+      const url = new URL(search);
+      url.search = "";
+      url.searchParams.set("q", "");
+      url.searchParams.set("locationsearch", place);
+      if (start > 0) url.searchParams.set("startrow", String(start));
+      const html = await getText(url.href).catch((err) => {
+        if (rows.size === 0) throw err;
+        return "";
+      });
+      const got = readCareerSitePage(html, url.href);
+      const before = rows.size;
+      for (const r of got.rows) if (!rows.has(r.url)) rows.set(r.url, r);
+      start += got.rows.length;
+      if (rows.size === before || start >= got.total) break;
+    }
+  };
+  // The country first: some sites give no city (ACWA Power: "SA"). Then the
+  // city, for sites that give no country; it stops at once if it adds nothing.
+  await ask("Saudi");
+  await ask("Riyadh");
+  // A Saudi employer's site may name neither, so its whole list is read.
+  if (rows.size === 0 && source.region === "ksa") await ask("");
+
+  const out: RawJob[] = [];
+  for (const r of rows.values()) {
+    const place = careerSitePlace(r.place);
+    if (place === null) continue;
     out.push({
       sourceId: source.id,
-      externalId: href.split("/job/")[1]?.split(/[?#]/)[0] ?? href,
+      externalId: r.url.match(/\/(\d{5,})\/?(?:[?#]|$)/)?.[1] ?? r.url.split("/job/")[1],
+      title: r.title,
+      company: source.company ?? source.label,
+      locationText: place,
+      descriptionText: "",
+      url: r.url,
+      postedAt: r.date,
+      department: r.department,
+    });
+  }
+
+  // The list has titles only. Open the pages of technology jobs and of
+  // programmes; the rest would be dropped by their title anyway.
+  const open = out.filter((j) => judgeRelevance(j.title, "", j.department).ok || PROGRAMME.test(j.title));
+  await mapLimit(open.slice(0, 40), 3, async (job) => {
+    try {
+      const page = readCareerSiteJob(await getText(job.url));
+      job.descriptionText = page.text;
+      job.postedAt = job.postedAt ?? page.postedAt;
+      job.closesAt = page.closesAt;
+      if (!job.locationText || job.locationText === "Saudi Arabia") job.locationText = careerSitePlace(page.place) || job.locationText;
+    } catch {
+      /* the listing alone is kept */
+    }
+  });
+  return out;
+}
+
+/** handle: the public site's search page, or the portal (its query is not used; the reader asks for Saudi jobs itself). */
+export const successfactors: Adapter = async (source) => {
+  if (SEARCH_PAGE.test(source.handle)) return readCareerSite(source, source.handle);
+  const portal = source.handle.match(PORTAL);
+  if (portal) {
+    const res = await request(portal[1] + "/career?company=" + portal[2] + "&career_ns=job_listing_summary&navBarLevel=JOB_SEARCH");
+    const search = careerSiteSearch(await res.text(), res.url);
+    if (search) return readCareerSite(source, search);
+  }
+
+  // Any other page of this kind: every posting it links to.
+  const html = await getText(source.handle);
+  const out = new Map<string, RawJob>();
+  for (const m of html.matchAll(/<a[^>]+href="([^"]*\/job\/[^"]*?)"[^>]*>([\s\S]{0,300}?)<\/a>/gi)) {
+    const url = new URL(m[1].replace(/&amp;/g, "&"), source.handle).href;
+    const title = words(m[2]);
+    if (title.length < 3 || out.has(url)) continue;
+    // The place is in a sibling cell, so take the text around the link.
+    const context = htmlToText(html.slice(Math.max(0, m.index - 400), m.index + m[0].length + 400));
+    out.set(url, {
+      sourceId: source.id,
+      externalId: url.split("/job/")[1]?.split(/[?#]/)[0] ?? url,
       title,
       company: source.company ?? source.label,
       locationText: SAUDI_HINT.test(context) ? extractSaudiCity(context) : "",
       descriptionText: context,
-      url: href,
+      url,
       postedAt: null,
     });
   }
-}
+  return [...out.values()];
+};
 
 /* ------------------------------------ Taleo ------------------------------ */
 

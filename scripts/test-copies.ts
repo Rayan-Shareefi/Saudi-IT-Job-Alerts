@@ -1,7 +1,7 @@
 /**
- * What each machine keeps so it does not download everything again (the
- * postings' texts and the jury's answers), and a database that Supabase has
- * closed. Against a local stand-in for Supabase; nothing real is touched.
+ * What each machine keeps so it does not download everything again: the
+ * postings' texts and the jury's answers. Against a local stand-in for
+ * Supabase; nothing real is touched.
  *
  *   npm run test:copies
  */
@@ -11,7 +11,6 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { shortHash } from "../src/lib/company-key";
-import { assertDatabaseOpen, databaseClosed } from "../src/lib/db";
 import { saveCopies } from "../src/lib/disk-copy";
 import { PROMPT_VERSION } from "../src/lib/judge/prompt";
 import { loadActiveRows } from "../src/lib/review";
@@ -38,8 +37,7 @@ const outcome = async (run: () => Promise<unknown>): Promise<string> => {
 /* ---- the stand-in: just enough of Supabase's API for these reads ---- */
 type Row = Record<string, unknown>;
 const tables: Record<string, Row[]> = { jobs: [], judgements: [], source_health: [] };
-const EGRESS = "Service for this project is restricted due to the following violations: exceed_egress_quota. The project owner must upgrade their plan or remove spend caps to restore service.";
-let mode: "ok" | "closed" | "broken" = "ok";
+let broken = false;
 let asked: Array<{ table: string; select: string; rows: Row[] }> = [];
 /** How many rows came with their text (or answers) since the last look. */
 const downloaded = (column: string): number => {
@@ -52,9 +50,9 @@ const server = createServer((req, res) => {
   const url = new URL(req.url ?? "/", "http://127.0.0.1");
   const table = url.pathname.split("/").pop() ?? "";
   res.setHeader("content-type", "application/json");
-  if (mode !== "ok") {
-    res.statusCode = mode === "closed" ? 402 : 400;
-    return res.end(JSON.stringify({ message: mode === "closed" ? EGRESS : "something else is wrong" }));
+  if (broken) {
+    res.statusCode = 400;
+    return res.end(JSON.stringify({ message: "something else is wrong" }));
   }
   let rows = tables[table] ?? [];
   for (const [column, condition] of url.searchParams) {
@@ -132,9 +130,9 @@ async function texts(): Promise<void> {
   check("a posting deleted meanwhile is left out, not passed on empty", textsOf(await app.withTexts(before)), ["Still here."]);
 
   tables.jobs = [posting(9, "Never seen.")];
-  mode = "broken";
+  broken = true;
   check("a download that fails stops the run, it is not an empty text", await outcome(() => app.withTexts(refs())), "posting texts failed: something else is wrong");
-  mode = "ok";
+  broken = false;
 
   tables.jobs = [posting(10, "Kept for two weeks.")];
   await app.withTexts(refs());
@@ -214,9 +212,9 @@ async function answers(): Promise<void> {
 
   tables.judgements.push(answer("d", "gemini", 200));
   app = await nextRun();
-  mode = "broken";
+  broken = true;
   check("a download that fails stops the run", await outcome(() => app.loadJudgements(["a", "d"])), "judgements failed: something else is wrong");
-  mode = "ok";
+  broken = false;
   app = await nextRun();
   check("and is not remembered as 'no answers'", who(await app.loadJudgements(["a", "d"])), ["a: gemini groq gemma", "d: gemini"]);
 
@@ -235,21 +233,6 @@ async function answers(): Promise<void> {
   check("a new prompt starts over", downloaded("answer"), 3);
 }
 
-async function closed(): Promise<void> {
-  check("a closed database, in plain words", /5 GB.*Nothing is lost.*opens again by itself/.test(databaseClosed(EGRESS) ?? ""), true);
-  check("also inside another message", databaseClosed(`could not load rows: ${EGRESS}`), databaseClosed(EGRESS));
-  check("another limit is named", databaseClosed(EGRESS.replace("exceed_egress_quota", "exceed_db_size_quota"))?.includes("exceed_db_size_quota"), true);
-  check("any other error is not this", ["fetch failed", "", null, undefined].map(databaseClosed), [null, null, null, null]);
-
-  check("an open database: go on", await outcome(assertDatabaseOpen), "ok");
-  mode = "broken";
-  check("another fault is left to the code that meets it", await outcome(assertDatabaseOpen), "ok");
-  mode = "closed";
-  const said = await outcome(assertDatabaseOpen);
-  check("a closed one stops the run before it starts, and says where the date is", [said.startsWith("Supabase has closed the database"), said.includes("https://supabase.com/dashboard/org/_/billing")], [true, true]);
-  mode = "ok";
-}
-
 server.listen(0, "127.0.0.1", async () => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "test";
@@ -259,7 +242,6 @@ server.listen(0, "127.0.0.1", async () => {
     await texts();
     await board();
     await answers();
-    await closed();
   } catch (err) {
     failures++;
     console.log(err);

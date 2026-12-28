@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Saudi Job Alert",
   description:
-    "Technology roles across Saudi Arabia, pulled straight from employer applicant-tracking systems before they reach the public boards.",
+    "Cloud security, cybersecurity and cloud jobs in Riyadh, read from employers' own career sites and the job boards.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -76,7 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   Saudi Job Alert
                 </span>
                 <span className="block text-[11px]" style={{ color: "var(--ink-3)" }}>
-                  Riyadh tech roles, first
+                  Cloud security & cyber jobs in Riyadh
                 </span>
               </span>
             </Link>
@@ -108,9 +108,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           className="mx-auto max-w-6xl px-4 pb-10 text-[12px] sm:px-6"
           style={{ color: "var(--ink-3)" }}
         >
-          Postings are collected from employer career systems and public job APIs. Roles missing a
-          stated location, track or experience level are kept and shown under Unclassified rather
-          than discarded.
+          Postings are collected from employers&apos; own career sites and public job boards. What
+          could not be confirmed is under Hidden, each with its reason.
         </footer>
       </body>
     </html>

@@ -61,8 +61,8 @@ function Row({ row, fix }: { row: CoverageRow; fix?: FixRow }) {
           {row.reason}
         </p>
 
-        {/* Every inbox, not just the first: a co-op application sent to the
-            general careers address is one that gets ignored. */}
+        {/* Every inbox, not just the first: an internship application sent to
+            the general careers address is one that gets ignored. */}
         {[
           ...(row.careersEmail ? [{ address: row.careersEmail, purpose: undefined as string | undefined }] : []),
           ...(row.careersEmails ?? []),
@@ -71,7 +71,7 @@ function Row({ row, fix }: { row: CoverageRow; fix?: FixRow }) {
             <a
               href={`mailto:${e.address}?subject=${encodeURIComponent(
                 /co-?op|train|intern|student|graduate/i.test(e.address)
-                  ? "Co-op / internship application - Riyadh"
+                  ? "Internship application - Riyadh"
                   : "Application - technology role, Riyadh",
               )}`}
               className="block truncate text-[12.5px] font-semibold underline-offset-2 hover:underline"

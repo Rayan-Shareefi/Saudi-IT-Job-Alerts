@@ -24,6 +24,10 @@ interface Run {
 interface State {
   runs: { company: Run | null; api: Run | null };
   jsearch: { used: number; cap: number };
+  /** What the app has downloaded from its database this month (meter.ts). */
+  downloads?: { usedMb: number; capMb: number; until: string; room: "free" | "tight" | "stop" | "closed" };
+  /** When the copy this page shows while the database is closed was last renewed; null when there is none to read. */
+  copiedAt?: string | null;
   platforms?: Array<{ label: string; lastRunAt: string | null; kept: number; problem: string | null }>;
   /** The laptop's last run and its code version; `latest` is what this site was built from. */
   laptop?: { version: string | null; at: string | null; seenAt?: string | null; busyUntil?: string | null; state?: string | null } | null;
@@ -67,6 +71,32 @@ function LaptopLine({ laptop, latest }: { laptop: NonNullable<State["laptop"]>; 
       {laptop.state ? ` · ${laptop.state}` : ""}
       {laptop.seenAt && laptop.at ? ` · last search ${ago(laptop.at)}` : ""}
       {v ? ` · version ${v}${latest ? " (up to date)" : ""}` : ""}
+    </p>
+  );
+}
+
+/** The database closes when its free downloads for the month are used up, as it did in December 2026. */
+function DownloadsLine({ usedMb, capMb, until, room }: NonNullable<State["downloads"]>) {
+  if (capMb <= 0) return null;
+  if (room === "closed") return <p style={{ color: "var(--warn-ink)" }}>The database is closed until its next free month begins. Searches wait until then.</p>;
+  const then = {
+    free: "",
+    tight: " - ahead of the month, so searches run less often for now",
+    stop: ` - searches are paused until ${until}, to keep this page open`,
+  }[room];
+  return (
+    <p style={{ color: room === "free" ? undefined : "var(--warn-ink)" }}>
+      Database downloads this month: {usedMb.toLocaleString("en-US")} of {capMb.toLocaleString("en-US")} MB{then}
+    </p>
+  );
+}
+
+/** GitHub renews the board's copy every four hours. Only said when it does not: that would come out on the day the copy is needed. */
+function CopyLine({ copiedAt }: { copiedAt: string | null }) {
+  if (copiedAt && Date.now() - new Date(copiedAt).getTime() < 24 * 3_600_000) return null;
+  return (
+    <p style={{ color: "var(--warn-ink)" }}>
+      The copy of this board for when the database is closed {copiedAt ? `was last renewed ${ago(copiedAt)}` : "is missing, or this site cannot read it"}. See HANDOVER.md, &quot;When something goes wrong&quot;.
     </p>
   );
 }
@@ -214,6 +244,8 @@ export function RefreshButton() {
           </p>
         ) : null}
         {state?.laptop && <LaptopLine laptop={state.laptop} latest={state.latest ?? null} />}
+        {state?.downloads && <DownloadsLine {...state.downloads} />}
+        {state?.copiedAt !== undefined && <CopyLine copiedAt={state.copiedAt} />}
         {api && (LIVE.has(api.status) || Date.now() - new Date(api.requested_at).getTime() < 3 * 86_400_000) && <p>{describe(api)}</p>}
         {note && <p style={{ color: "var(--warn-ink)" }}>{note}</p>}
         {[company, api].map((r) =>

@@ -4,16 +4,17 @@
  *   npm run test:scope
  *
  * The rules (user, 2026-10-13): security and cloud only, judged from the whole
- * posting. DevOps/SRE/Platform out (owner, 2026-10-21); network roles only with
+ * posting. "Security" is cyber security, never guarding (2026-12-27). DevOps/SRE/Platform out (owner, 2026-10-21); network roles only with
  * security duties. Out: IT audit, data/AI roles that merely use cloud, IT
  * support, software development, and selling security. Unclear -> Unclassified.
  *
  * Each case names the real posting or rule it exists for. A wrong "out" hides
  * a real job, so "decisive out" is asserted only where two signals agree.
  */
-import { judgeScope, type TextQuality } from "../src/lib/scope";
+import { isCloudSecurityTitle, judgeScope, type TextQuality } from "../src/lib/scope";
 
-type Want = { verdict: "in" | "out" | "unclear"; confidence?: "decisive" | "leaning"; scope?: string | null; focus?: string };
+type Want = { verdict: "in" | "out" | "unclear"; confidence?: "decisive" | "leaning"; scope?: string | null; focus?: string; final?: boolean };
+type From = { department?: string; company?: string };
 
 const SOC_DUTIES =
   "Responsibilities: Monitor SIEM alerts in Splunk and triage security incidents. Perform incident response and escalate according to playbooks. Tune use cases and correlation rules. Requirements: knowledge of EDR and MITRE ATT&CK.";
@@ -31,10 +32,21 @@ const SALES_DUTIES =
   "Responsibilities: Own a sales quota for our cybersecurity portfolio. Build pipeline with enterprise customers and close deals. Partner with presales on SIEM and EDR demos.";
 const DATA_ON_CLOUD =
   "Responsibilities: Build ETL pipelines in Azure Data Factory and Databricks. Model data in Synapse and Power BI. Deploy to AWS S3 and Lambda.";
+/** What a security job at a hotel, a theme park or a compound asks for, in the words such postings use. */
+const HOTEL_DUTIES =
+  "Responsibilities: Oversee hotel security and keep guests and staff safe. Recruit and supervise the security guards, monitor CCTV and lead patrols. Write security policies, run security risk assessments and lead incident response. 3 to 8 years of experience.";
+const PARK_DUTIES =
+  "Key Responsibilities: Deliver security operations across the district: static guarding, vehicle screening, mobile patrols and crowd management. Manage security contractors and the security operations center. Prepare security risk assessments and handle security incidents.";
+const COMPOUND_DUTIES =
+  "Responsibilities: Manage the contracted security provider for staff accommodation. Check gates, patrols and CCTV. Investigate security incidents, keep the security policies up to date and support evacuation plans.";
+const GUARD_COMPANY_AR =
+  "بصفتك مديرا للحراسة الأمنية تتولى الإشراف على جميع العمليات الأمنية، وإدارة فريق من أفراد الأمن، وحماية الأفراد والممتلكات. المهارات: Access Control Systems, CCTV Systems, Security Audits.";
+const CLOUD_SECURITY_DUTIES =
+  "Responsibilities: Secure our AWS and Azure environments. Run CSPM, review IAM roles, watch GuardDuty and Microsoft Sentinel alerts, and put security controls into Terraform. Requirements: 1-3 years of experience, AZ-500 or CCSK is a plus.";
 const BOILERPLATE_SECURITY_COMPANY =
   "About us: We are a leading cybersecurity company providing SOC and penetration testing services across the Kingdom. Responsibilities: Answer phone calls, greet visitors, manage meeting rooms and office supplies.";
 
-const CASES: Array<[string, string, string, TextQuality, Want]> = [
+const CASES: Array<[string, string, string, TextQuality, Want, From?]> = [
   /* ---- security, decisive ------------------------------------------------- */
   ["SOC analyst with SOC duties", "SOC Analyst - Tier 1", SOC_DUTIES, "full", { verdict: "in", confidence: "decisive", scope: "security", focus: "SOC" }],
   ["cybersecurity specialist", "Cybersecurity Specialist", SOC_DUTIES, "full", { verdict: "in", confidence: "decisive" }],
@@ -132,6 +144,60 @@ const CASES: Array<[string, string, string, TextQuality, Want]> = [
   ["Arabic security guard", "حارس أمن", "حراسة المنشأة", "full", { verdict: "out", confidence: "decisive" }],
   ["must stay in: a cyber title beside a physical one", "Physical & Cyber Security Lead", SOC_DUTIES, "full", { verdict: "in" }],
   ["must stay in: security officer of information", "Information Security Officer", SOC_DUTIES, "full", { verdict: "in", confidence: "decisive" }],
+
+  /* ---- guards whose title only says "security" (the owner, 2026-12-27) ----- */
+  ["Adeera, Security Manager of a luxury hotel in KAFD", "Security Manager Luxury Hotel KAFD", HOTEL_DUTIES, "full", { verdict: "out", confidence: "decisive", final: true }],
+  ["the same duties under the plain title", "Security Manager", HOTEL_DUTIES, "full", { verdict: "out", confidence: "decisive", final: true }],
+  ["Qiddiya, Manager - Security Operations (DEL 5)", "Manager - Security Operations (DEL 5)", PARK_DUTIES, "full", { verdict: "out", final: true }],
+  ["Qiddiya, Security Operations & Logistics Coordination (MAS287)", "Senior Manager - Security Operations & Logistics Coordination (MAS287)", PARK_DUTIES, "full", { verdict: "out", final: true }],
+  ["Qiddiya, Event Security Lead", "Director - Event Security Lead", PARK_DUTIES, "full", { verdict: "out", final: true }],
+  ["Qiddiya, Security Operations & Patrols", "Director - Security Operations & Patrols SU7", PARK_DUTIES, "full", { verdict: "out", final: true }],
+  ["Qiddiya, vehicle control points and screening", "Senior Manager VCP (Vehicle Control Points) & Screening Operations", PARK_DUTIES, "full", { verdict: "out" }],
+  ["Qiddiya, city security planning", "Senior Manager - Security Planning", "Security master planning across districts. Custodian of CPTED principles. Security risk assessments, security policy and planning for the built environment, crowd management.", "full", { verdict: "out", final: true }],
+  ["Security Manager of staff accommodation (HB4)", "Security Manager - Property Management Staff Accommodation - 007 - HB4", COMPOUND_DUTIES, "full", { verdict: "out", final: true }],
+  ["SECURE, a guard company: General Security Manager, Arabic text", "General Security Manager", GUARD_COMPANY_AR, "full", { verdict: "out", final: true }],
+  ["Safety and Security Manager", "Safety and Security Manager", HOTEL_DUTIES, "full", { verdict: "out" }],
+  ["Assistant Security Manager, a search snippet", "Assistant Security Manager", "Supervise guards, CCTV and patrols at the mall.", "snippet", { verdict: "out", final: true }],
+  ["Security Team Leader of a hotel group", "Security Team Leader", HOTEL_DUTIES, "full", { verdict: "out", final: true }],
+  ["Sofitel, Security Supervisor", "Security Supervisor", "Monitor CCTV and alarm systems.", "snippet", { verdict: "out", final: true }],
+  ["Airport Security Specialist, nothing readable", "Airport Security Specialist", "", "none", { verdict: "out", final: true }],
+  ["Data Center Security Manager, AWS: Amazon's buildings", "Data Center Security Manager, AWS", "Lead the guard force, badging and CCTV at our data centers. Run physical security risk assessments.", "full", { verdict: "out", final: true }],
+  ["GSOC Operator watches cameras", "GSOC Operator", "Watch CCTV and alarms for our offices, dispatch guards and write reports on security incidents.", "full", { verdict: "out", final: true }],
+  ["a Security Engineer for cameras and gates", "Security Engineer", "Design CCTV, access control systems, turnstiles and intrusion alarms for new buildings.", "full", { verdict: "out", confidence: "decisive", final: false }],
+  ["Food Security Specialist", "Food Security Specialist", "Study national food supply and strategic stocks.", "full", { verdict: "out" }],
+  ["Arabic: مدير أمن (سكيورتي)", "مدير أمن (سكيورتي)", GUARD_COMPANY_AR, "full", { verdict: "out", final: true }],
+  ["Arabic: مشرف أمن at a residential compound", "مشرف أمن", "متابعة أداء شركة الخدمات الأمنية وتسجيل الملاحظات في السجل اليومي.", "full", { verdict: "out", final: true }],
+  ["Arabic: موظف أمن", "موظف أمن - دوام كامل", "", "none", { verdict: "out", final: true }],
+
+  /* ---- could be either: not shown until something says cyber ------------------ */
+  ["Security Manager, only a snippet that says nothing", "Security Manager", "A leading group is hiring in Riyadh.", "snippet", { verdict: "unclear" }],
+  ["Mastercard 'Security Solutions' lead, no text", "Director, West Arabia Division Lead – Security Solutions", "", "none", { verdict: "unclear" }],
+  ["mostly guarding, one line about cyber", "Security Manager", `${HOTEL_DUTIES} Report cyber incidents to the IT department.`, "full", { verdict: "unclear" }],
+
+  /* ---- must stay in: the same words, cyber work -------------------------------- */
+  ["Security Specialist with cyber duties", "Security Specialist", SOC_DUTIES, "full", { verdict: "in", confidence: "decisive" }],
+  ["Security Operations Manager of a SOC", "Security Operations Manager", SOC_DUTIES, "full", { verdict: "in", confidence: "decisive", focus: "SOC" }],
+  ["Qiddiya 'Asset Security Operations' runs WAF, EDR and PAM", "Senior Manager - Asset Security Operations", "Lead IT, OT and application security operations. Govern WAF, EDR and PAM platforms, vulnerability management and the managed security provider.", "full", { verdict: "in", confidence: "decisive" }],
+  ["Security Manager in an IT department, snippet", "Security Manager", "Join our team.", "snippet", { verdict: "in", confidence: "leaning" }, { department: "Information Technology" }],
+  ["Security Consultant at sirar by stc, no text", "Security Consultant", "", "none", { verdict: "in", confidence: "leaning" }, { company: "sirar by stc" }],
+  ["Sophos, Security Solutions Engineer, snippet", "Security Solutions Engineer", "Work with partners across the Kingdom.", "snippet", { verdict: "in", confidence: "leaning" }],
+  ["Security Engineer, snippet", "Security Engineer", "Join a growing team in Riyadh.", "snippet", { verdict: "in", confidence: "leaning" }],
+  ["Security Platform Engineer is not a platform engineer", "Security Platform Engineer", SOC_DUTIES, "full", { verdict: "in" }],
+  ["a cyber job in a building with cameras", "Cyber Security Engineer", `${SOC_DUTIES} The site has CCTV, guards and access control systems.`, "full", { verdict: "in", confidence: "decisive" }],
+  ["Arabic: مدير أمن المعلومات", "مدير أمن المعلومات", "إدارة أمن المعلومات والاستجابة للحوادث ومعالجة الثغرات.", "full", { verdict: "in" }],
+  ["CloudTech, أمن البنية التحتية لتقنية المعلومات", "اخصائي أمن البنية التحتية لتقنية المعلومات", "إدارة جدار الحماية ومعالجة الثغرات وأنظمة SIEM.", "full", { verdict: "in" }],
+
+  ["STS, محلل أمن نظم, nothing readable", "محلل أمن نظم من ذوي الإعاقة (سعودي الجنسية)", "", "none", { verdict: "in", confidence: "leaning" }],
+
+  /* ---- cloud security, the job the owner is after ------------------------------ */
+  ["PwC, Cloud Security SecOps Specialist", "Cloud Security SecOps Specialist", CLOUD_SECURITY_DUTIES, "full", { verdict: "in", confidence: "decisive", scope: "both", focus: "Cloud Security" }],
+  ["CCDS, Cloud Security & Encryption Specialist, snippet", "Cloud Security & Encryption Specialist", "Hands-on CSPM.", "snippet", { verdict: "in", focus: "Cloud Security" }],
+  ["AWS Security Engineer", "AWS Security Engineer", CLOUD_SECURITY_DUTIES, "full", { verdict: "in", confidence: "decisive", focus: "Cloud Security" }],
+  ["Cloud Compliance Analyst", "Cloud Compliance Analyst", CLOUD_SECURITY_DUTIES, "full", { verdict: "in", focus: "Cloud Security" }],
+  ["a Security Engineer who secures AWS and Azure", "Senior Security Engineer - (Saudi National)", "Design security controls for AWS, Azure and Google Cloud. Secure Kubernetes and Terraform, run vulnerability management and IAM reviews.", "full", { verdict: "in", confidence: "decisive", scope: "both", focus: "Cloud Security" }],
+  ["Arabic: مهندس أمن السحابة", "مهندس أمن السحابة", "تأمين بيئات AWS و Azure ومعالجة الثغرات.", "full", { verdict: "in", focus: "Cloud Security" }],
+  ["Arabic: أخصائي الأمن السحابي, nothing readable", "أخصائي الأمن السحابي", "", "none", { verdict: "in", focus: "Cloud Security" }],
+  ["selling cloud security is sales", "Cloud Security Sales Executive", SALES_DUTIES, "full", { verdict: "out" }],
 ];
 
 let failures = 0;
@@ -145,18 +211,46 @@ let failures = 0;
   }
 }
 
-for (const [name, title, body, quality, want] of CASES) {
-  const got = judgeScope(title, null, body, quality);
+// Which titles go to the top of the board, the emails and the reading order.
+const FIRST: Array<[string, boolean]> = [
+  ["Cloud Security Engineer", true],
+  ["Google Cloud Security Engineer.", true],
+  ["Cloud Security Transformation Associate Manager", true],
+  ["Azure Identity Engineer", true],
+  ["Kubernetes Security Specialist", true],
+  ["CSPM Analyst", true],
+  ["Security Engineer – AWS", true],
+  ["Cyber Security Consultant (Cloud)", true],
+  ["أخصائي أمن الحوسبة السحابية", true],
+  ["Cloud Security Officer", true],
+  ["Cloud Engineer", false],
+  ["SOC Analyst", false],
+  ["Azure DevOps Security Trainer", false],
+  ["Data Center Security Manager, AWS", false],
+  ["(Physical) Security Specialist Intern, AWS", false],
+  ["Cloud Security Sales Executive", false],
+  ["Container Terminal Security Officer", false],
+];
+for (const [title, want] of FIRST) {
+  if (isCloudSecurityTitle(title) === want) continue;
+  failures++;
+  console.log(`FAIL  ${want ? "is" : "is not"} a cloud security title: ${title}`);
+}
+
+for (const [name, title, body, quality, want, from] of CASES) {
+  const got = judgeScope(title, from?.department, body, quality, from?.company);
   const problems: string[] = [];
   if (got.verdict !== want.verdict) problems.push(`verdict ${got.verdict} != ${want.verdict}`);
   if (want.confidence && got.confidence !== want.confidence) problems.push(`confidence ${got.confidence} != ${want.confidence}`);
   if (want.scope !== undefined && got.scope !== want.scope) problems.push(`scope ${got.scope} != ${want.scope}`);
   if (want.focus && !got.focus.includes(want.focus as never)) problems.push(`focus [${got.focus}] lacks ${want.focus}`);
+  if (want.final !== undefined && Boolean(got.absolute) !== want.final) problems.push(want.final ? "a model could overrule it" : "no model could overrule it");
   if (got.verdict === "in" && got.evidence.length === 0 && quality === "full") problems.push("in without evidence");
   if (problems.length) {
     failures++;
     console.log(`FAIL  ${name}\n      ${problems.join("; ")}\n      reason: ${got.reason}; sec=[${got.securityTerms}] cloud=[${got.cloudTerms}]`);
   }
 }
-console.log(`\nscope: ${CASES.length - failures}/${CASES.length} correct`);
+const total = CASES.length + FIRST.length + 1;
+console.log(`\nscope: ${total - failures}/${total} correct`);
 if (failures > 0) process.exit(1);

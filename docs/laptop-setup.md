@@ -6,8 +6,8 @@ GitHub, and emails you if it ever needs you.
 
 What it does every 2 hours: picks up searches you start from the website,
 reads LinkedIn job listings and hiring posts, runs the free AI reviewers
-(including a local one), watches co-op pages, adds new employers it finds,
-and emails time-sensitive jobs. If GitHub's nightly company scan misses a
+(including a local one), adds new employers it finds, and emails
+time-sensitive jobs. If GitHub's nightly company scan misses a
 night, it runs that too.
 
 ## 1. Install the tools (free)

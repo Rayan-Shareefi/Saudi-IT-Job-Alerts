@@ -1,6 +1,7 @@
+import { coopTitle } from "./coop";
 import type { ExperienceResult } from "./experience";
 import type { PlausibilityResult } from "./plausible";
-import type { ScopeArea, ScopeResult } from "./scope";
+import { isCloudSecurityTitle, type ScopeArea, type ScopeResult } from "./scope";
 import type { HiddenReason, ReviewState } from "./types";
 import type { Vote } from "./judge/types";
 
@@ -11,9 +12,10 @@ import type { Vote } from "./judge/types";
  *
  *   show          proven: a real Riyadh posting, cyber/cloud, fresh, < 5 years
  *   unclassified  a full posting waiting for the AI jury's first reading
- *   needs_review  the user's call: co-op and internships outside cyber/cloud
+ *   needs_review  the user's call: technology internships outside cyber/cloud
  *   hidden        with a reason; every one reversible - including the
- *                 "5+ years" and "Saudi Arabia" (city not stated) tabs
+ *                 "5+ years" and "Saudi Arabia" (city not stated) tabs, and
+ *                 co-ops, which are on no tab at all
  *
  * Nothing is ever deleted. Since 2026-10-21 the user's policy is "not sure,
  * not shown": the models decide when they agree, disagreement is rejected
@@ -75,17 +77,19 @@ export function refreshedAt(i: Pick<StateInput, "postedAt" | "firstSeenAt" | "la
 }
 
 const FOCUS_NAMES: Array<[RegExp, string]> = [
+  // First, or "cloud compliance" is GRC and "AWS security" is plain Cloud.
+  [/cloud[- ]?(native )?(security|compliance|iam|identity|posture|workload)|\b(cspm|cnapp|cwpp|ciem|sspm)\b|(aws|azure|gcp|kubernetes|container|saas) security/i, "Cloud Security"],
   [/^soc|security operations|monitoring/i, "SOC"],
   [/dfir|forensic|incident/i, "DFIR"],
   [/threat/i, "Threat Intel"],
   [/grc|governance|risk|compliance/i, "GRC"],
-  [/iam|identity|access management|pam/i, "IAM"],
+  [/\biam\b|identity|access management|\bpam\b/i, "IAM"],
   [/appsec|application security|devsecops|secure code/i, "AppSec"],
   [/pentest|penetration|red team|offensive/i, "Pentest"],
-  [/\bot\b|ics|scada|operational technology/i, "OT Security"],
+  // Whole words: "analytics" ends in "ics".
+  [/\b(ot|ics)\b|scada|operational technology/i, "OT Security"],
   [/network security|firewall/i, "Network Security"],
-  [/cloud security/i, "Cloud Security"],
-  [/^cloud|aws|azure|gcp/i, "Cloud"],
+  [/^cloud|\b(aws|azure|gcp)\b/i, "Cloud"],
 ];
 
 /** A model's free-form focus label, mapped onto the board's fixed badges. */
@@ -95,18 +99,19 @@ export function canonicalFocus(label: string): string | null {
 }
 
 /*
- * The co-op and internships the user judges are technology ones. "Any co-op
- * or intern" (2026-10-21) brought Sales Intern, Tamheer Legal GRC and Board
- * Affairs, Trade Compliance and Real Estate internships with it on the first
- * dry run - not what a cybersecurity student is asking for.
+ * The internships the user judges are technology ones. "Any co-op or intern"
+ * (2026-10-21) brought Sales Intern, Tamheer Legal GRC and Board Affairs, Trade
+ * Compliance and Real Estate internships with it on the first dry run - not
+ * what a cybersecurity student is asking for. Co-ops never get here since
+ * 2026-12-27.
  */
-const NOT_TECH_FAMILY = /^(physical security|commercial role|a profession outside IT|construction|marketing|business risk|facilities)/;
+const NOT_TECH_FAMILY = /^(physical security|not cyber security|commercial role|a profession outside IT|construction|marketing|business risk|facilities)/;
 const TECH_TITLE_WORD = /\b(it|ict|information technology|information systems|computer\w*|software|cyber\w*|security|cloud|data|network\w*|devops|digital|tech\w*|programming|ai)\b|تقني|حاسب|سيبران|بيانات|شبكات|برمج/i;
 const NON_TECH_TITLE = /\b(sales|marketing|legal|finance|financial|accounting|hr|human resources|real estate|procurement|supply chain|trade|commercial|business development|retail|hospitality|customer service|logistics|admin\w*)\b|مبيعات|تسويق|قانون|محاسب|موارد بشرية|مشتريات/i;
 
-/** A co-op or internship in technology - the kind the user wants to judge. Exported for tests. */
+/** An internship in technology - the kind the user wants to judge. Exported for tests. */
 export function techProgramme(title: string, scopeReason: string): boolean {
-  if (/^physical security/.test(scopeReason)) return false;
+  if (/^(physical security|not cyber security)/.test(scopeReason)) return false;
   if (TECH_TITLE_WORD.test(title)) return true;
   if (NOT_TECH_FAMILY.test(scopeReason)) return false;
   return !NON_TECH_TITLE.test(title);
@@ -215,6 +220,18 @@ export function decideState(i: StateInput): StateDecision {
   // 1. The user's own decision beats everything.
   if (i.humanOverride === "hide") return hidden("human", "human", "hidden by you");
 
+  /*
+   * Everything but this one: no co-ops at all (the owner has one, 2026-12-27),
+   * not even one kept before that. Decided before age, city and scope, so a
+   * co-op has one reason and is on no tab. A model's word is enough only where
+   * the posting asks for no years, and its quote was checked to be about this
+   * posting (judge/verify.ts).
+   */
+  if (i.experience.band === "coop" || coopTitle(i.title)) return hidden("coop", "rules", "co-op training");
+  const asksForYears = i.experience.source === "stated" && (i.experience.minYears ?? 0) > 0;
+  const saysCoop = i.experience.source !== "programme" && !asksForYears ? jurors.find((v) => v.programme === "coop") : undefined;
+  if (saysCoop) return hidden("coop", "jury", `co-op training, quoted: "${(saysCoop.programmeEvidence ?? "").slice(0, 120)}"`);
+
   // 2. Not a job posting.
   if (!i.plausibility.ok && i.humanOverride !== "show") {
     return hidden("not_a_job", "rules", i.plausibility.reason ?? "not a job posting");
@@ -261,19 +278,23 @@ export function decideState(i: StateInput): StateDecision {
   const evidence = [...i.scope.evidence, ...jurors.flatMap((v) => v.evidence), ...(senior?.evidence ?? [])];
   // Models name the focus in their own words ("cloud", "soc analysis");
   // only the fixed vocabulary becomes a badge.
-  const focus = [...new Set([...i.scope.focus, ...jurors.flatMap((v) => v.focus.map(canonicalFocus).filter((f): f is string => f !== null))])].slice(0, 4);
+  const named = new Set([...i.scope.focus, ...jurors.flatMap((v) => v.focus.map(canonicalFocus).filter((f): f is string => f !== null))]);
+  // Cloud Security puts a posting at the top of the board, so a model's word
+  // for it needs the cloud to be in the posting. It leads the badges.
+  if (named.has("Cloud Security") && !i.scope.focus.includes("Cloud Security") && i.scope.cloudTerms.length === 0 && !isCloudSecurityTitle(i.title)) named.delete("Cloud Security");
+  const focus = [...(named.has("Cloud Security") ? ["Cloud Security"] : []), ...[...named].filter((f) => f !== "Cloud Security")].slice(0, 4);
   base.juryLocation = juryLocation;
   const exp = i.experience;
-  const programme = exp.source === "programme" || jurors.some((v) => v.programme);
+  const programme = exp.source === "programme" || jurors.some((v) => v.programme === "internship");
 
   if (call.kind !== "in") {
     /*
-     * Co-op and internships outside the rules are the user's call (2026-10-21:
-     * "add them and I will be the judge") - except physical security, which
-     * is never cybersecurity, whatever the programme.
+     * Internships outside the rules are the user's call (2026-10-21: "add them
+     * and I will be the judge") - except physical security, which is never
+     * cybersecurity, whatever the programme.
      */
     if (programme && techProgramme(i.title, i.scope.reason)) {
-      return { ...base, state: "needs_review", hiddenReason: null, decidedBy: "rules", note: `a co-op or internship outside cyber/cloud (${call.why}) - your call`, scope: i.scope.scope, focus, scopeEvidence: [...new Set(evidence)].slice(0, 3) };
+      return { ...base, state: "needs_review", hiddenReason: null, decidedBy: "rules", note: `an internship outside cyber/cloud (${call.why}) - your call`, scope: i.scope.scope, focus, scopeEvidence: [...new Set(evidence)].slice(0, 3) };
     }
     if (call.kind === "out") return hidden("out_of_scope", call.by, call.why);
     // A dispute nobody settled: rejected, restorable from Hidden.
@@ -308,7 +329,7 @@ export function decideState(i: StateInput): StateDecision {
   const reaches5 = statedMin !== null && statedMin < 5 && statedMax !== null && statedMax >= 5;
   if (((statedMin !== null && statedMin >= 5) || reaches5) && i.humanOverride !== "show") {
     if (programme) {
-      return { ...inDecision, juryYears, state: "needs_review", hiddenReason: null, decidedBy: "rules", note: "a co-op or internship that also states 5+ years" };
+      return { ...inDecision, juryYears, state: "needs_review", hiddenReason: null, decidedBy: "rules", note: "an internship that also states 5+ years" };
     }
     const note = reaches5 ? `asks for ${statedMin}-${statedMax} years (quoted) - the range reaches 5` : `requires ${statedMin}+ years (quoted)`;
     return { ...inDecision, juryYears, state: "hidden", hiddenReason: "experience_5plus", decidedBy: juryYears ? "jury" : "rules", note };

@@ -28,6 +28,7 @@ import { supabaseAdmin } from "../src/lib/db";
 import { envStr } from "../src/lib/env";
 import { runCanaries, type CanaryResult } from "../src/lib/judge/canaries";
 import { DEFAULT_MODELS, MODEL_ROLES, PIN_VAR, loadModelChoices, modelsFor, providerFor, type ModelRole } from "../src/lib/judge/providers";
+import { endRun } from "./end-run";
 
 const DRY = process.argv.includes("--dry");
 const MAX_CANDIDATES = 2;
@@ -190,7 +191,4 @@ async function main(): Promise<void> {
   console.log(`\n${changes.length ? `${changes.length} change(s)${DRY ? " (dry run - nothing written)" : ""}` : "no changes"}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);

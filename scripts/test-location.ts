@@ -95,5 +95,27 @@ for (const [name, url, want] of URL_CASES) {
   if (!ok) bad++;
   console.log(`  ${ok ? "ok  " : "FAIL"}  ${name.padEnd(46)} -> ${got}${ok ? "" : `  (wanted ${want})`}`);
 }
-console.log(bad === 0 ? `\nall ${CASES.length} correct` : `\n${bad} wrong`);
+/**
+ * Deloitte writes the city in the title and "Saudi Arabia", or nothing, in the
+ * location field, and lists its other openings under each posting. Both of
+ * these were on the board on 2026-12-28: the first as "city not stated", the
+ * second as Riyadh, from a finance job in that list.
+ */
+const OTHERS = "Other openings: Manager | Finance Transformation | Riyadh Saudi Arabia | 24-Dec-2026";
+const TITLE_CASES: Array<[string, string, string, string, string, string]> = [
+  ["Deloitte SOC L2, Jeddah", "Senior Consultant | Cyber Operate | SOC L2 | Jeddah | Saudi Nationals Only", "Saudi Arabia", OTHERS, "https://middleeastjobs.deloitte.com/careersME/PipelineDetail/257815", "jeddah"],
+  ["Deloitte IT Audit intern, Ramallah", "Intern | Audit and Assurance | IT Audit | Ramallah", "", OTHERS, "https://middleeastjobs.deloitte.com/careersME/PipelineDetail/Intern-Audit-and-Assurance-IT-Audit-Ramallah/265578", "foreign"],
+  ["a title with no city in the address", "SOC Analyst - Dammam", "", OTHERS, "https://careers.example.com/jobs/4412", "dammam"],
+  ["DeepSource, Riyadh only in the title", "Senior Palo Alto XSOAR Engineer- Riyadh, KSA", "Saudi Arabia", "", "", "riyadh"],
+  ["the location field beats the title", "Cloud Engineer, Jeddah Airports project", "Riyadh, Saudi Arabia", "", "", "riyadh"],
+  ["a medical city is not Medina", "المدينة الطبية تعلن وظائف تقنية", "Saudi Arabia", "", "", "ksa-other"],
+];
+
+for (const [name, title, location, body, url, want] of TITLE_CASES) {
+  const got = detectCity(location, body, url, title);
+  const ok = got === want;
+  if (!ok) bad++;
+  console.log(`  ${ok ? "ok  " : "FAIL"}  ${name.padEnd(46)} -> ${got}${ok ? "" : `  (wanted ${want})`}`);
+}
+console.log(bad === 0 ? `\nall ${CASES.length + URL_CASES.length + TITLE_CASES.length} correct` : `\n${bad} wrong`);
 process.exit(bad === 0 ? 0 : 1);

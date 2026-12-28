@@ -58,6 +58,7 @@ const TRACK_RULES: readonly TrackRule[] = [
       "network security", "ot security", "ics security", "security architect",
       "security consultant", "security engineer", "security analyst", "ciso",
       "امن سيبراني", "الامن السيبراني", "امن المعلومات", "محلل امن", "مهندس امن",
+      "امن السحاب", "الامن السحابي", "امن سحابي", "امن الحوسبه",
     ],
     body: [
       "siem", "splunk", "qradar", "sentinel", "crowdstrike", "edr", "xdr", "soar",
@@ -74,7 +75,7 @@ const TRACK_RULES: readonly TrackRule[] = [
       "cloud", "aws", "azure", "gcp", "google cloud", "cloud engineer",
       "cloud architect", "cloud consultant", "cloud native", "solutions architect",
       "cloud administrator", "cloud operations", "finops", "openstack",
-      "الحوسبه السحابيه", "مهندس سحابي",
+      "الحوسبه السحابيه", "سحابي", "السحابه",
     ],
     body: [
       "amazon web services", "microsoft azure", "google cloud platform", "ec2", "s3",
@@ -352,11 +353,11 @@ function looksLikePlace(value: string): boolean {
  * wrong removes a real job.
  */
 const FOREIGN_PLACE =
-  /\b(egypt|cairo|alexandria|giza|uae|dubai|abu dhabi|sharjah|emirates|qatar|doha|kuwait|bahrain|manama|oman|muscat|jordan|amman|lebanon|beirut|syria|iraq|baghdad|yemen|sudan|khartoum|morocco|casablanca|tunisia|tunis|algeria|libya|turkey|istanbul|ankara|iran|tehran|pakistan|karachi|lahore|islamabad|india|bangalore|bengaluru|hyderabad|mumbai|delhi|noida|gurgaon|pune|chennai|kolkata|bangladesh|dhaka|sri lanka|colombo|nepal|philippines|manila|cebu|malaysia|kuala lumpur|singapore|indonesia|jakarta|thailand|bangkok|vietnam|hanoi|china|shanghai|beijing|shenzhen|hong kong|japan|tokyo|osaka|korea|seoul|australia|sydney|melbourne|new zealand|auckland|uk|united kingdom|london|manchester|birmingham|ireland|dublin|france|paris|lyon|germany|deutschland|berlin|munich|frankfurt|hamburg|spain|madrid|barcelona|portugal|lisbon|italy|italia|milan|milano|rome|roma|turin|netherlands|amsterdam|rotterdam|belgium|brussels|switzerland|zurich|geneva|austria|vienna|poland|warsaw|krakow|czech|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|russia|moscow|ukraine|kyiv|usa|united states|new york|california|texas|florida|chicago|boston|seattle|austin|atlanta|miami|denver|dallas|houston|phoenix|alpharetta|canada|toronto|vancouver|montreal|mexico|brazil|sao paulo|argentina|chile|colombia|south africa|johannesburg|cape town|nigeria|lagos|kenya|nairobi|ghana|ethiopia|addis)\b/i;
+  /\b(egypt|cairo|alexandria|giza|uae|dubai|abu dhabi|sharjah|emirates|qatar|doha|kuwait|bahrain|manama|oman|muscat|jordan|amman|lebanon|beirut|palestine|palestinian|ramallah|syria|iraq|baghdad|yemen|sudan|khartoum|morocco|casablanca|tunisia|tunis|algeria|libya|turkey|istanbul|ankara|iran|tehran|pakistan|karachi|lahore|islamabad|india|bangalore|bengaluru|hyderabad|mumbai|delhi|noida|gurgaon|pune|chennai|kolkata|bangladesh|dhaka|sri lanka|colombo|nepal|philippines|manila|cebu|malaysia|kuala lumpur|singapore|indonesia|jakarta|thailand|bangkok|vietnam|hanoi|china|shanghai|beijing|shenzhen|hong kong|japan|tokyo|osaka|korea|seoul|australia|sydney|melbourne|new zealand|auckland|uk|united kingdom|london|manchester|birmingham|ireland|dublin|france|paris|lyon|germany|deutschland|berlin|munich|frankfurt|hamburg|spain|madrid|barcelona|portugal|lisbon|italy|italia|milan|milano|rome|roma|turin|netherlands|amsterdam|rotterdam|belgium|brussels|switzerland|zurich|geneva|austria|vienna|poland|warsaw|krakow|czech|prague|hungary|budapest|romania|bucharest|bulgaria|sofia|greece|athens|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|russia|moscow|ukraine|kyiv|usa|united states|new york|california|texas|florida|chicago|boston|seattle|austin|atlanta|miami|denver|dallas|houston|phoenix|alpharetta|canada|toronto|vancouver|montreal|mexico|brazil|sao paulo|argentina|chile|colombia|south africa|johannesburg|cape town|nigeria|lagos|kenya|nairobi|ghana|ethiopia|addis)\b/i;
 
 /** The same list in Arabic, for boards that publish in it. */
 const FOREIGN_PLACE_AR =
-  /(مصر|القاهرة|الإسكندرية|الاسكندرية|الإمارات|الامارات|دبي|أبوظبي|ابوظبي|الشارقة|قطر|الدوحة|الكويت|البحرين|المنامة|عمان|مسقط|الأردن|الاردن|عمّان|لبنان|بيروت|سوريا|العراق|بغداد|اليمن|السودان|الخرطوم|المغرب|تونس|الجزائر|ليبيا|تركيا|إسطنبول|اسطنبول|إيران|طهران|باكستان|الهند|بنغالور|مومباي|دلهي|بنغلاديش|الفلبين|ماليزيا|سنغافورة|إندونيسيا|تايلاند|فيتنام|الصين|شنغهاي|بكين|اليابان|طوكيو|كوريا|سيول|أستراليا|استراليا|بريطانيا|لندن|فرنسا|باريس|ألمانيا|المانيا|برلين|إسبانيا|اسبانيا|مدريد|إيطاليا|ايطاليا|ميلانو|روما|هولندا|أمستردام|بلجيكا|سويسرا|النمسا|بولندا|اليونان|السويد|النرويج|الدنمارك|فنلندا|روسيا|موسكو|أوكرانيا|أمريكا|امريكا|الولايات المتحدة|نيويورك|كندا|تورونتو|المكسيك|البرازيل|جنوب أفريقيا|نيجيريا|كينيا|إثيوبيا)/;
+  /(مصر|القاهرة|الإسكندرية|الاسكندرية|الإمارات|الامارات|دبي|أبوظبي|ابوظبي|الشارقة|قطر|الدوحة|الكويت|البحرين|المنامة|عمان|مسقط|الأردن|الاردن|عمّان|لبنان|بيروت|فلسطين|رام الله|سوريا|العراق|بغداد|اليمن|السودان|الخرطوم|المغرب|تونس|الجزائر|ليبيا|تركيا|إسطنبول|اسطنبول|إيران|طهران|باكستان|الهند|بنغالور|مومباي|دلهي|بنغلاديش|الفلبين|ماليزيا|سنغافورة|إندونيسيا|تايلاند|فيتنام|الصين|شنغهاي|بكين|اليابان|طوكيو|كوريا|سيول|أستراليا|استراليا|بريطانيا|لندن|فرنسا|باريس|ألمانيا|المانيا|برلين|إسبانيا|اسبانيا|مدريد|إيطاليا|ايطاليا|ميلانو|روما|هولندا|أمستردام|بلجيكا|سويسرا|النمسا|بولندا|اليونان|السويد|النرويج|الدنمارك|فنلندا|روسيا|موسكو|أوكرانيا|أمريكا|امريكا|الولايات المتحدة|نيويورك|كندا|تورونتو|المكسيك|البرازيل|جنوب أفريقيا|نيجيريا|كينيا|إثيوبيا)/;
 
 /**
  * Foreign place names that are also ordinary words, so they cannot be trusted
@@ -461,7 +462,13 @@ export function countryFromUrl(url: string): string | null {
   return FOREIGN_COUNTRY_CODE.has(code) ? code : null;
 }
 
-export function detectCity(locationText: string, body: string, url = ""): CityId {
+/** The city a title names: "Cyber Operate | SOC L2 | Jeddah". English only, because "المدينة" and "الخبر" are also ordinary words. */
+function cityInTitle(title: string): CityId | undefined {
+  const t = normalize(title);
+  return CITY_TERMS.find((c) => c.terms.some((term) => /^[a-z]/.test(term) && hasTerm(t, term)))?.id;
+}
+
+export function detectCity(locationText: string, body: string, url = "", title = ""): CityId {
   const raw = (locationText ?? "").trim();
   const stated = raw.length > 0 && !PLACEHOLDER_LOCATION.test(raw);
   const loc = normalize(raw);
@@ -482,7 +489,8 @@ export function detectCity(locationText: string, body: string, url = ""): CityId
     }
     const locIsSaudi = SAUDI_TERMS.some((t) => hasTerm(loc, t));
     if (REMOTE_TERMS.some((t) => hasTerm(loc, t)) && locIsSaudi) return "remote-ksa";
-    if (locIsSaudi) return "ksa-other";
+    // Only the country: the title may name the city.
+    if (locIsSaudi) return cityInTitle(title) ?? "ksa-other";
     // Names a place, and that place is not in Saudi Arabia.
     return "unknown";
   }
@@ -516,6 +524,8 @@ export function detectCity(locationText: string, body: string, url = ""): CityId
    */
   const urlCountry = countryFromUrl(url);
   if (urlCountry && urlCountry !== "sa") return "foreign";
+  const titled = cityInTitle(title);
+  if (titled) return titled;
 
   const fromUrl = normalize(safeDecode(url || "").replace(/[/_\-+.?=&]+/g, " "));
   if (fromUrl) {
@@ -680,7 +690,7 @@ export function enrich(raw: RawJob, source: SourceDefinition): EnrichedJob {
   const body = raw.descriptionText ?? "";
   const { tracks, primaryTrack } = detectTracks(raw.title, body);
   const exp = detectExperience(raw.title, body);
-  const city = detectCity(raw.locationText ?? "", body, raw.url);
+  const city = detectCity(raw.locationText ?? "", body, raw.url, raw.title);
   const company = raw.company || source.company || source.label;
 
   return {

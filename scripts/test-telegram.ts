@@ -83,11 +83,11 @@ check("article: the official apply link, not social media", a?.applyUrl, "https:
 // wdeftksa.com: the record sits inside an @graph, without a JobPosting type.
 const WDEFT = `<html><head><link rel="canonical" href="https://www.wdeftksa.com/sa/jobs/100851">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"x"},{"title":"هيئة التخصصات الصحية توفر فرصة للتدريب على رأس العمل","description":"<p>برنامج تمهير في جميع التخصصات التقنية والإدارية.</p>"}]}</script>
-</head><body><a href="https://wa.me/966500000000">wa</a><a href="https://jobs.scfhs.org.sa/tamheer">apply</a></body></html>`;
+</head><body><a href="https://wa.me/966500000000">wa</a><a href="https://commons.wikimedia.org/wiki/File:Jeddah_Waterfront,_Western_Saudi_Arabia_(2026).jpg">photo</a><a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA</a><a href="https://jobs.scfhs.org.sa/tamheer">apply</a></body></html>`;
 const w = articleRecord(WDEFT);
 check("article in an @graph: title", w?.title, "هيئة التخصصات الصحية توفر فرصة للتدريب على رأس العمل");
 check("article in an @graph: text", w?.text.includes("تمهير"), true);
-check("article in an @graph: apply link past WhatsApp", w?.applyUrl, "https://jobs.scfhs.org.sa/tamheer");
+check("article in an @graph: apply link past WhatsApp and the photo's credit", w?.applyUrl, "https://jobs.scfhs.org.sa/tamheer");
 check("a page without a record -> none", articleRecord("<html><body>hello</body></html>"), null);
 
 console.log(`telegram: ${total - failures}/${total} correct`);

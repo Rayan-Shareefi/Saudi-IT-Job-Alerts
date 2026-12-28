@@ -1,8 +1,10 @@
 import { reserve } from "../budget";
+import { coopTitle } from "../coop";
 import { fetchAllRows, supabaseAdmin } from "../db";
 import { envInt } from "../env";
 import { getText, htmlToText, sleep, toIso } from "../http";
 import { withTexts, type TextRef } from "../text-cache";
+import { isCloudSecurityTitle } from "../scope";
 import type { RawJob, SourceDefinition } from "../types";
 
 /**
@@ -40,7 +42,7 @@ const HEADERS = {
 
 /** Roles worth opening, read from the URL's role part (English or Arabic). */
 const ROLE = /cyber|secur|\bsoc\b|siem|grc|penetration|pentest|vulnerab|threat|incident|forensic|\biam\b|identity|cloud|devsecops|\baws\b|azure|\bgcp\b|kubernetes|سيبران|أمن-المعلومات|امن-المعلومات|سحاب/;
-const STUDENT = /intern|trainee|co-?op|graduate|تدريب|متدرب|خريج/;
+const STUDENT = /intern|trainee|graduate|تدريب|متدرب|خريج/;
 /* In Saudi listings "security officer" is mostly guarding; information
    security officers keep their qualifier, so only the bare forms are dropped. */
 const GUARDING = /guard|حارس|safety|سلامة|security-officer|security-supervisor|security-guard/;
@@ -80,6 +82,7 @@ export function worthOpening(j: SitemapJob, now = Date.now()): "role" | "student
   if (j.city && !/riyadh|الرياض/.test(j.city)) return null;
   if (j.lastmod && now - Date.parse(j.lastmod) > 30 * 86_400_000) return null;
   if (GUARDING.test(j.role) && !IT_QUALIFIER.test(j.role)) return null;
+  if (coopTitle(j.role.replace(/-/g, " "))) return null;
   if (ROLE.test(j.role)) return "role";
   if (STUDENT.test(j.role)) return "student";
   return null;
@@ -153,7 +156,9 @@ export const sabbar = async (source: SourceDefinition): Promise<RawJob[]> => {
 
   const out: RawJob[] = [];
   const fresh: SitemapJob[] = [];
-  for (const { j } of wanted.sort((a, b) => (a.why === b.why ? String(b.j.lastmod).localeCompare(String(a.j.lastmod)) : a.why === "role" ? -1 : 1))) {
+  // Only so many new pages a pass: cloud security first, then the other roles, then student posts.
+  const turn = (x: { j: SitemapJob; why: "role" | "student" }) => (isCloudSecurityTitle(x.j.role.replace(/-/g, " ")) ? 0 : x.why === "role" ? 1 : 2);
+  for (const { j } of wanted.sort((a, b) => turn(a) - turn(b) || String(b.j.lastmod).localeCompare(String(a.j.lastmod)))) {
     const known = stored.get(`sb:${j.id}`);
     if (known) out.push(known);
     else fresh.push(j);

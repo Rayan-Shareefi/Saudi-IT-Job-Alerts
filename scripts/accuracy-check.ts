@@ -25,6 +25,8 @@ import { jurors, seniors, type JudgeProvider } from "../src/lib/judge/providers"
 import { inputOf, warmUp, type JudgeRow } from "../src/lib/judge/run";
 import { parseAnswer, verifyAnswer } from "../src/lib/judge/verify";
 import type { Vote } from "../src/lib/judge/types";
+import { withTexts } from "../src/lib/text-cache";
+import { endRun } from "./end-run";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -50,11 +52,11 @@ export function problemsIn(vote: Vote): string[] {
 
 async function main(): Promise<void> {
   const db = supabaseAdmin();
-  const rows = await fetchAllRows<Row>(
+  const rows = await fetchAllRows<Omit<Row, "description_text">>(
     (from, to) =>
       db
         .from("jobs")
-        .select("id,title,company,location_text,department,description_text,text_hash,text_quality,source_kind,url")
+        .select("id,title,company,location_text,department,text_hash,text_quality,source_kind,url")
         .eq("review_state", "show")
         .eq("is_active", true)
         .is("removed_at", null)
@@ -73,7 +75,7 @@ async function main(): Promise<void> {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const sample = pool.slice(0, SAMPLE);
+  const sample = await withTexts(pool.slice(0, SAMPLE));
   console.log(`${rows.length} shown jobs with full text; ${pool.length} not checked in 30 days; checking ${sample.length}`);
   if (sample.length === 0) return;
 
@@ -130,8 +132,5 @@ const invokedDirectly = process.argv[1]?.endsWith("accuracy-check.ts");
 if (invokedDirectly) {
   main()
     .then(() => process.exit(0))
-    .catch((err) => {
-      console.error(err);
-      process.exit(1);
-    });
+    .catch(endRun);
 }

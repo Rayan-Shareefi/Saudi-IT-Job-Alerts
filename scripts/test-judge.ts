@@ -14,7 +14,7 @@ import { perMinuteWait } from "../src/lib/judge/providers";
 import type { Answer, Vote } from "../src/lib/judge/types";
 import { recompute, type StoredRow } from "../src/lib/review";
 import { judgeScope, type ScopeResult } from "../src/lib/scope";
-import { arbitrateScope, decideState, techProgramme, type StateInput } from "../src/lib/state";
+import { arbitrateScope, canonicalFocus, decideState, techProgramme, type StateInput } from "../src/lib/state";
 
 let total = 0;
 let failures = 0;
@@ -193,11 +193,56 @@ check("no posted date, first seen 40 days ago -> stale", st(input({ postedAt: nu
 check("closing date passed -> closed", st(input({ closesAt: daysAgo(1) })), "hidden:closed");
 check("5+ stated and required -> 5+ tab", st(input({ experience: detectExperience("SOC Analyst", "Requirements: 5+ years of experience in a SOC.") })), "hidden:experience_5plus");
 check("5+ only preferred -> show", st(input({ experience: detectExperience("SOC Analyst", "1+ years of experience. 5 years preferred.") })), "show");
-check("co-op that states 5+ -> review", st(input({ title: "SOC Co-op", experience: { ...detectExperience("SOC Analyst", "5+ years of experience."), source: "stated" }, votes: [vote("in", { programme: "coop", programmeEvidence: "co-op" })] })), "needs_review");
+check("an internship that states 5+ -> review", st(input({ title: "SOC Intern", experience: { ...detectExperience("SOC Analyst", "5+ years of experience."), source: "stated" }, votes: [vote("in", { programme: "internship", programmeEvidence: "internship" })] })), "needs_review");
 check("senior title, no years -> 5+ tab (user, 2026-10-21)", st(input({ title: "Senior SOC Analyst", experience: detectExperience("Senior SOC Analyst", "Monitor SIEM alerts.") })), "hidden:experience_5plus");
 check("years the rules missed, found by a model -> used", st(input({ experience: detectExperience("SOC Analyst", "Monitor alerts."), votes: [vote("in", { minYears: 6, yearsEvidence: "six years in a SOC" })] })), "hidden:experience_5plus");
 check("out of scope by rules and models -> hidden", st(input({ title: "Software Engineer", scope: rules("out", "leaning"), votes: [vote("out"), vote("out")] })), "hidden:out_of_scope");
 check("models disagree, no senior -> rejected", st(input({ scope: rules("unclear", "leaning"), votes: [vote("in"), vote("out")] })), "hidden:out_of_scope");
+
+// No co-ops at all: the owner has one (2026-12-27).
+{
+  const posting = (title: string, text: string, over: Partial<StateInput> = {}) => input({ title, scope: judgeScope(title, null, text, "full"), experience: detectExperience(title, text), ...over });
+  const cyberCoop = "Six-month cooperative training for university students. Monitor SIEM alerts and triage security incidents in our SOC.";
+  check("a cyber co-op in Riyadh, posted today -> hidden", st(posting("Cybersecurity Co-op Trainee", cyberCoop)), "hidden:coop");
+  check("Smart Technology Solutions 'IT Trainee (CO-OP)', once in Your call -> hidden", st(posting("IT Trainee (CO-OP)", "Support users and learn cloud basics.")), "hidden:coop");
+  check("Elm's Arabic announcement -> hidden", st(posting("شركة علم تعلن بدء التسجيل في برنامج التدريب التعاوني 2027 (دفعة يناير)", "برنامج التدريب التعاوني لطلاب الجامعات في تخصصات الأمن السيبراني وتقنية المعلومات.")), "hidden:coop");
+  check("a co-op kept before the owner had one -> hidden", st(posting("Cybersecurity Co-op", cyberCoop, { humanOverride: "show" })), "hidden:coop");
+  check("a co-op that is also too old and in Jeddah has one reason", st(posting("Cybersecurity Co-op", cyberCoop, { city: "ksa-other", postedAt: daysAgo(90), firstSeenAt: daysAgo(90) })), "hidden:coop");
+  check("a co-op that states 5+ years -> hidden, not Your call", st(posting("SOC Co-op", "5+ years of experience.")), "hidden:coop");
+  check("only the text says it is a co-op -> hidden", st(posting("Information Security Trainee", "This is a co-op opportunity for students who need it to graduate. Monitor SIEM alerts and security incidents.")), "hidden:coop");
+  check("a model quoted the co-op offer, and no years are asked for -> hidden", st(posting("Security Analyst", "Monitor SIEM alerts and security incidents.", { votes: [vote("in", { programme: "coop", programmeEvidence: "open to co-op students" })] })), "hidden:coop");
+  check("must stay: a job asking for years, whatever a model says", st(posting("SOC Analyst", SOC_TEXT, { votes: [vote("in", { programme: "coop", programmeEvidence: "co-op students" })] })), "show");
+  check("must stay: a cyber internship", st(posting("Cyber Security Intern", "Internship for students. Monitor SIEM alerts and triage security incidents.")), "show");
+  check("must stay: a fresh-graduate job that welcomes co-op experience", st(posting("Junior SOC Analyst", "Fresh graduates welcome. Internship or co-op experience is a plus. Monitor SIEM alerts and triage security incidents.")), "show");
+}
+
+// "Security" is cyber security, never guards (the owner, 2026-12-27).
+{
+  const guardText = "Lead the security guards at the hotel. Monitor CCTV, patrols and access control systems, keep guests safe, write security policies and lead incident response. 3 years of experience.";
+  const guard = (over: Partial<StateInput> = {}) => input({ title: "Security Manager", scope: judgeScope("Security Manager", null, guardText, "full"), experience: detectExperience("Security Manager", guardText), ...over });
+  check("a hotel's Security Manager -> hidden", st(guard()), "hidden:out_of_scope");
+  check("...even when two models are taken in by the word", st(guard({ votes: [vote("in"), vote("in")] })), "hidden:out_of_scope");
+  const bare = (text: string, quality: "full" | "snippet") => input({ title: "Security Specialist", textQuality: quality, scope: judgeScope("Security Specialist", null, text, quality), experience: detectExperience("Security Specialist", text) });
+  check("'Security Specialist' and nothing else readable -> not shown", st(bare("Join our team in Riyadh.", "snippet")), "hidden:out_of_scope");
+  check("'Security Specialist' with a full posting that does not say which -> read by the models first", st(bare("You will support the department in its daily work and report to the director. Two years of experience.", "full")), "unclassified");
+  check("must stay: 'Security Specialist' whose duties are cyber", st(bare("Operate the SIEM, tune firewalls and run vulnerability management. Two years of experience.", "full")), "show");
+  check("not your call: an intern among guards", techProgramme("Security Intern", "physical security, not cybersecurity (cctv, patrols)"), false);
+  check("not your call: food security", techProgramme("Food Security Intern", "not cyber security: food security"), false);
+}
+
+// The badge a model's own words become. Cloud Security puts a posting first.
+{
+  const as = (label: string) => canonicalFocus(label);
+  check("badge: 'cloud compliance' is cloud security, not GRC", as("cloud compliance"), "Cloud Security");
+  check("badge: 'AWS security' is cloud security, not Cloud", as("AWS security"), "Cloud Security");
+  check("badge: CSPM", as("CSPM"), "Cloud Security");
+  check("badge: 'cloud infrastructure' stays Cloud", as("cloud infrastructure"), "Cloud");
+  check("badge: 'security analytics' is not OT security", as("security analytics"), null);
+  check("badge: ICS", as("ICS security"), "OT Security");
+  const focus = (cloudTerms: string[], own: ScopeResult["focus"]) => decideState(input({ scope: { ...rules("in", "decisive"), focus: own, cloudTerms }, votes: [vote("in", { focus: ["cloud security"] })] })).focus;
+  check("a model's 'cloud security' with no cloud in the posting is not a badge", focus([], ["SOC"]), ["SOC"]);
+  check("with the cloud in the posting it is, and leads", focus(["aws"], ["SOC", "GRC", "IAM", "AppSec"]), ["Cloud Security", "SOC", "GRC", "IAM"]);
+}
 
 // A city only the models found: every search saves the posting's own "unknown"
 // again, and the next review must put it back (2026-12-27: it did so only when
@@ -233,8 +278,8 @@ check("models disagree, no senior -> rejected", st(input({ scope: rules("unclear
   const traineeText = "Join our trainee programme: support users, learn cloud basics, help the service desk. Trainee programme for fresh graduates.";
   check("an IT trainee outside cyber/cloud -> your call (Review)", st(input({ title: trainee, scope: judgeScope(trainee, null, traineeText, "full"), experience: detectExperience(trainee, traineeText), votes: [vote("out"), vote("out")] })), "needs_review");
   // "Your call" is for technology programmes (first dry run, 2026-10-21).
-  check("your call: Elm's Arabic co-op announcement", techProgramme("شركة علم تعلن بدء التسجيل في برنامج التدريب التعاوني 2027", "the title and text do not establish the kind of work"), true);
-  check("your call: a co-op listing IT among other fields", techProgramme("Co-op Trainee (IT, Marketing, Product Management, Sales)", "commercial role, not technical work"), true);
+  check("your call: an Arabic Tamheer announcement that names no field", techProgramme("سيف تعلن 19 فرصة تمهير لحديثي التخرج بالرياض", "the title and text do not establish the kind of work"), true);
+  check("your call: an internship listing IT among other fields", techProgramme("Internship Program (IT, Marketing, Product Management, Sales)", "commercial role, not technical work"), true);
   check("your call: an IT trainee", techProgramme("IT Trainee: Grow in Tech Support & Cloud Basics", "IT / customer support"), true);
   check("not your call: Sales Intern", techProgramme("Sales Intern", "commercial role, not technical work"), false);
   check("not your call: Tamheer Legal GRC and Board Affairs", techProgramme("Tamheer Legal GRC and Board Affairs", "GRC-shaped title with no cyber content"), false);

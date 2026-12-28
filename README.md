@@ -1,7 +1,7 @@
 # Saudi Job Alert
 
-A free, self-hosted job board for **cybersecurity and cloud roles in Riyadh**,
-with co-op, internship and entry-level roles first.
+A free, self-hosted job board for **cloud security, cybersecurity and cloud
+roles in Riyadh**, with cloud security first.
 
 It collects postings from hundreds of employer career sites, LinkedIn and job
 APIs, reads each full posting, and shows only the ones it can prove are real,
@@ -15,7 +15,8 @@ from the posting itself.
   browser, LinkedIn public listings, JSearch, Careerjet and Jooble.
 - **Reads the whole posting**, not just the title, to decide:
   - is it a real job posting (not a cookie banner, a button or a profile)?
-  - is it cybersecurity or cloud work, judged from the duties?
+  - is it cybersecurity or cloud work, judged from the duties (and not a
+    security guard's)?
   - how many years does it ask for, quoted from the posting?
 - **Checks itself.** Rules decide the clear cases; free AI models read the
   rest and must quote the posting for every claim; plain code verifies the
@@ -26,8 +27,11 @@ from the posting itself.
   keeps roles asking 5+ years in their own tab.
 - **Emails** a digest every 3 days, and an instant alert for time-sensitive
   jobs (application forms, closing soon).
-- **Watches** co-op programme pages for new intakes, and adds new employers
-  it discovers through LinkedIn and job APIs.
+- **Adds** new employers it discovers through LinkedIn and job APIs.
+- **Stays inside the free plans**: every quota is counted, the database's
+  monthly downloads included, and searches slow down before one runs out.
+- **Keeps the jobs visible** when the database is closed: the website then shows
+  the last copy of the board, kept outside it and renewed after every search.
 
 ## How it runs
 

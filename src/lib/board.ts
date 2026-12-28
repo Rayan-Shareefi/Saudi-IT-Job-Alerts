@@ -91,7 +91,7 @@ export function onPlatformTab(tab: BoardTab, job: BoardJob): boolean {
   return true;
 }
 
-const LIST_COLUMNS =
+export const LIST_COLUMNS =
   "id,title,company,url,apply_url,apply_kind,source_kind,source_label,publisher,location_text,city," +
   "experience_band,min_years,max_years,experience_source,experience_evidence,focus,scope,scope_evidence," +
   "posted_at,first_seen_at,last_refreshed_at,closes_at,also_on,listed_on,text_quality,text_fetched_at,review_state," +
@@ -144,26 +144,35 @@ function toBoardJob(r: Row): BoardJob {
 }
 
 /** The CV profile, stored server-side so every device and email can use it. */
-export async function loadProfile(): Promise<ResumeProfile | null> {
-  try {
-    const { data } = await supabaseAdmin().from("user_profile").select("profile").eq("id", "me").maybeSingle();
-    return (data?.profile as ResumeProfile) ?? null;
-  } catch {
-    return null;
-  }
+export async function readProfile(): Promise<ResumeProfile | null> {
+  const { data, error } = await supabaseAdmin().from("user_profile").select("profile").eq("id", "me").maybeSingle();
+  if (error) throw new Error(`CV profile: ${error.message}`);
+  return (data?.profile as ResumeProfile) ?? null;
 }
 
-export async function savedMap(): Promise<Map<string, { savedAt: string; appliedAt: string | null }>> {
-  try {
-    const rows = await fetchAllRows<{ job_id: string; saved_at: string; applied_at: string | null }>(
-      (from, to) => supabaseAdmin().from("saved_jobs").select("job_id,saved_at,applied_at").range(from, to),
-      "saved_jobs",
-    );
-    return new Map(rows.map((r) => [r.job_id, { savedAt: r.saved_at, appliedAt: r.applied_at }]));
-  } catch {
-    return new Map();
-  }
+/** The same where the jobs matter more than their match. */
+export const loadProfile = (): Promise<ResumeProfile | null> => readProfile().catch(() => null);
+
+type SavedMap = Map<string, { savedAt: string; appliedAt: string | null }>;
+
+/** What the owner saved or applied to. */
+export async function readSaved(): Promise<SavedMap> {
+  const rows = await fetchAllRows<{ job_id: string; saved_at: string; applied_at: string | null }>(
+    (from, to) => supabaseAdmin().from("saved_jobs").select("job_id,saved_at,applied_at").range(from, to),
+    "saved_jobs",
+  );
+  return new Map(rows.map((r) => [r.job_id, { savedAt: r.saved_at, appliedAt: r.applied_at }]));
 }
+
+/** The same for a page view, which is better without the marks than without the jobs. */
+export const savedMap = (): Promise<SavedMap> => readSaved().catch(() => new Map());
+
+/**
+ * Co-ops are on no tab, the Hidden one included, and in no count (coop.ts).
+ * By level as well as by reason, so one stored before that rule is gone from
+ * the first visit, without waiting for the next review.
+ */
+const HIDDEN_ELSEWHERE = "(experience_5plus,ksa_no_city,coop)";
 
 /** What one read covers. The four tabs of verified vacancies share one, divided by onPlatformTab. */
 export type Section = "show" | Exclude<BoardTab, "all" | "company" | "linkedin" | "boards">;
@@ -171,42 +180,47 @@ export type Section = "show" | Exclude<BoardTab, "all" | "company" | "linkedin" 
 export const sectionOf = (tab: BoardTab): Section => (tab === "all" || PLATFORM_TABS.has(tab) ? "show" : (tab as Section));
 
 /**
- * The postings of one section, CV match included, saved state not. Every
- * section except Saved holds only primaries; Saved is the jobs in `savedIds`.
+ * The rows of one section. Every section except Saved holds only primaries;
+ * Saved is the jobs in `savedIds`.
  */
-export async function readSection(section: Section, savedIds: string[] = []): Promise<BoardJob[]> {
+export async function sectionRows(section: Section, savedIds: string[], columns: string): Promise<Row[]> {
   const db = supabaseRead();
-  // The descriptions are most of the download, and only the CV match reads
-  // them: not asked for when there is no CV, nor for the hidden tab (no
-  // scoring there).
-  const profile = section === "hidden" ? null : await loadProfile();
-  const columns = profile ? `${LIST_COLUMNS},description_text` : LIST_COLUMNS;
-
-  let rows: Row[];
   if (section === "saved") {
     // Saved jobs are never removed by a rule: shown whatever their state,
     // active or not, so an expired application stays on the list, labelled.
-    rows = [];
+    const rows: Row[] = [];
     for (let i = 0; i < savedIds.length; i += 200) {
       const { data, error } = await db.from("jobs").select(columns).in("id", savedIds.slice(i, i + 200));
       if (error) throw new Error(`saved jobs: ${error.message}`);
       rows.push(...((data ?? []) as unknown as Row[]));
     }
-  } else {
-    rows = await fetchAllRows<Row>((from, to) => {
-      let q = db.from("jobs").select(columns).eq("is_active", true).is("removed_at", null).is("duplicate_of", null);
-      if (section === "show") q = q.eq("review_state", "show");
-      // "pending" only exists between a run's write and its recompute; if a run
-      // stops in between, those postings must still be visible somewhere.
-      if (section === "unclassified") q = q.in("review_state", ["unclassified", "pending"]);
-      if (section === "review") q = q.eq("review_state", "needs_review");
-      if (section === "senior") q = q.eq("review_state", "hidden").eq("hidden_reason", "experience_5plus");
-      if (section === "saudi") q = q.eq("review_state", "hidden").eq("hidden_reason", "ksa_no_city");
-      if (section === "hidden") q = q.eq("review_state", "hidden").not("hidden_reason", "in", "(experience_5plus,ksa_no_city)");
-      return q.order("first_seen_at", { ascending: false }).order("id").range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
-    }, `board ${section}`);
+    return rows;
   }
+  return fetchAllRows<Row>((from, to) => {
+    let q = db.from("jobs").select(columns).eq("is_active", true).is("removed_at", null).is("duplicate_of", null).neq("experience_band", "coop");
+    if (section === "show") q = q.eq("review_state", "show");
+    // "pending" only exists between a run's write and its recompute; if a run
+    // stops in between, those postings must still be visible somewhere.
+    if (section === "unclassified") q = q.in("review_state", ["unclassified", "pending"]);
+    if (section === "review") q = q.eq("review_state", "needs_review");
+    if (section === "senior") q = q.eq("review_state", "hidden").eq("hidden_reason", "experience_5plus");
+    if (section === "saudi") q = q.eq("review_state", "hidden").eq("hidden_reason", "ksa_no_city");
+    if (section === "hidden") q = q.eq("review_state", "hidden").not("hidden_reason", "in", HIDDEN_ELSEWHERE);
+    return q.order("first_seen_at", { ascending: false }).order("id").range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+  }, `board ${section}`);
+}
 
+/** The postings of one section, CV match included, saved state not. */
+export async function readSection(section: Section, savedIds: string[] = []): Promise<BoardJob[]> {
+  // The descriptions are most of the download, and only the CV match reads
+  // them: not asked for when there is no CV, nor for the two longest tabs,
+  // Hidden and Unclassified (little in those postings can be read anyway).
+  const profile = section === "hidden" || section === "unclassified" ? null : await loadProfile();
+  return cardsOf(await sectionRows(section, savedIds, profile ? `${LIST_COLUMNS},description_text` : LIST_COLUMNS), profile);
+}
+
+/** Rows as cards. With a CV profile, each row needs its description. */
+export async function cardsOf(rows: Row[], profile: ResumeProfile | null): Promise<BoardJob[]> {
   const doubts = await accuracyDoubts();
   return rows.map((r) => {
     const job = toBoardJob(r);
@@ -261,6 +275,7 @@ export async function readCounts(): Promise<Record<BoardTab, number>> {
         .eq("is_active", true)
         .is("removed_at", null)
         .is("duplicate_of", null)
+        .neq("experience_band", "coop")
         .order("id")
         .range(from, to),
     "tab counts",
@@ -274,7 +289,7 @@ export async function readCounts(): Promise<Record<BoardTab, number>> {
     else if (r.review_state === "needs_review") counts.review++;
     else if (r.review_state === "hidden" && r.hidden_reason === "experience_5plus") counts.senior++;
     else if (r.review_state === "hidden" && r.hidden_reason === "ksa_no_city") counts.saudi++;
-    else if (r.review_state === "hidden") counts.hidden++;
+    else if (r.review_state === "hidden" && r.hidden_reason !== "coop") counts.hidden++;
   }
   return counts;
 }

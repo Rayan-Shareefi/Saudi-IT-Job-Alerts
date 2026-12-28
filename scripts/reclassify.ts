@@ -16,6 +16,7 @@
  */
 import "./load-env";
 import { recomputeStates } from "../src/lib/review";
+import { endRun } from "./end-run";
 
 const DRY = process.argv.includes("--dry");
 
@@ -49,7 +50,4 @@ async function main(): Promise<void> {
   if (DRY) console.log(`\n--dry given; nothing written`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);

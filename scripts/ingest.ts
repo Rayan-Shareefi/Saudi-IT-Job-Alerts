@@ -21,13 +21,15 @@ import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { orderStaleFirst, runIngest, runSource } from "../src/lib/ingest";
 import { ALL_SOURCES, dynamicSources, enabledSources, sourceById, sourceStats } from "../src/lib/sources/registry";
 import { COMPANIES } from "../src/lib/sources/companies";
-import { AGGREGATOR_KINDS, assertDatabaseOpen, isConfigured, lastRunTimes, retireOrphanedSources, supabaseAdmin } from "../src/lib/db";
+import { AGGREGATOR_KINDS, isConfigured, lastRunTimes, retireOrphanedSources, supabaseAdmin } from "../src/lib/db";
 import { rebuildDuplicates } from "../src/lib/dedupe";
 import { loadActiveRows, recomputeStates } from "../src/lib/review";
 import type { EnrichedJob, IngestResult, SourceDefinition } from "../src/lib/types";
 import { claimRun, finishRun, heartbeat, recordVersion, startRun } from "../src/lib/runs";
 import { codeVersion } from "./code-version";
+import { endRun, notice } from "./end-run";
 import { envFlag } from "../src/lib/env";
+import { downloadsPause } from "../src/lib/meter";
 import { disabledSources, withOverrides } from "../src/lib/source-fix";
 
 /** Sources only the laptop reads, and the settings that must all be on there. */
@@ -55,7 +57,16 @@ async function main(): Promise<void> {
         "  Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to persist.\n",
     );
   }
-  if (!dryRun) await assertDatabaseOpen();
+  if (!dryRun) {
+    const pause = await downloadsPause();
+    if (pause) {
+      notice(pause);
+      // A search the website's button asked for: say there why it did not run.
+      const asked = arg("run-id");
+      if (asked && (await claimRun(asked, "none"))) await finishRun(asked, "failed", { error: pause });
+      return;
+    }
+  }
 
   const single = arg("source");
   const kind = arg("kind");
@@ -368,9 +379,6 @@ function normaliseName(name: string): string {
 let activeRunId: string | null = null;
 
 main().catch(async (err) => {
-  console.error(err);
-  // Shown on the run's page: GitHub's email only says that the job failed.
-  if (process.env.GITHUB_ACTIONS) console.log(`::error::${String(err instanceof Error ? err.message : err).split("\n")[0]}`);
   if (activeRunId) await finishRun(activeRunId, "failed", { error: String(err instanceof Error ? err.message : err).slice(0, 500) }).catch(() => {});
-  process.exit(1);
+  endRun(err);
 });

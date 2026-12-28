@@ -174,27 +174,32 @@ function fromRow(r: Record<string, unknown>): FixRow {
   };
 }
 
-/** The latest fix per card (`page|company`), for the pages. */
-export async function latestFixes(): Promise<Record<string, FixRow>> {
+type OnlyFixes = Partial<Record<"page" | "company" | "source_id", string | null>>;
+
+/** The latest fix per card (`page|company`) - or only those of one page, company or source. */
+export async function readFixes(only: OnlyFixes = {}): Promise<Record<string, FixRow>> {
   const out: Record<string, FixRow> = {};
-  try {
-    const rows = await fetchAllRows<Record<string, unknown>>(
-      (from, to) => supabaseRead().from("source_fixes").select("*").order("created_at", { ascending: false }).range(from, to),
-      "source fixes",
-    );
-    for (const r of rows) {
-      const f = fromRow(r);
-      const key = `${f.page}|${f.company}`;
-      if (!out[key]) out[key] = f;
-      // Per source too: one company can have two failing sources, and each
-      // card must show its own fix (bug review, 2026-10-22).
-      if (f.sourceId && !out[`${key}|${f.sourceId}`]) out[`${key}|${f.sourceId}`] = f;
-    }
-  } catch {
-    /* no table yet: the pages show no fix state */
+  const rows = await fetchAllRows<Record<string, unknown>>(
+    (from, to) => {
+      let q = supabaseRead().from("source_fixes").select("*");
+      for (const [column, value] of Object.entries(only)) if (value) q = q.eq(column, value);
+      return q.order("created_at", { ascending: false }).range(from, to);
+    },
+    "source fixes",
+  );
+  for (const r of rows) {
+    const f = fromRow(r);
+    const key = `${f.page}|${f.company}`;
+    if (!out[key]) out[key] = f;
+    // Per source too: one company can have two failing sources, and each
+    // card must show its own fix (bug review, 2026-10-22).
+    if (f.sourceId && !out[`${key}|${f.sourceId}`]) out[`${key}|${f.sourceId}`] = f;
   }
   return out;
 }
+
+/** The same, or none when the table cannot be read: the pages then show no fix state. */
+export const latestFixes = (only: OnlyFixes = {}): Promise<Record<string, FixRow>> => readFixes(only).catch(() => ({}));
 
 export function fixRowFrom(r: Record<string, unknown>): FixRow {
   return fromRow(r);

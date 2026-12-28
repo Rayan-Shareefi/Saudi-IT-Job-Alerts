@@ -20,7 +20,9 @@ import "./load-env";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { COMPANIES, allCareersEmails } from "../src/lib/sources/companies";
 import { sourceHealth, isConfigured } from "../src/lib/db";
+import { whyClosed } from "../src/lib/meter";
 import type { SourceDefinition } from "../src/lib/types";
+import { endRun } from "./end-run";
 
 export type Verdict =
   | "working"
@@ -97,7 +99,13 @@ async function main(): Promise<void> {
     found: Array<{ company: string; candidate: string }>;
   }>("data/domain-probe.json", { found: [] });
 
-  const health = isConfigured() ? await sourceHealth().catch(() => []) : [];
+  const health = isConfigured()
+    ? await sourceHealth().catch((err) => {
+        // Without the runs every employer would read "never searched": keep the last report.
+        if (whyClosed()) throw err;
+        return [];
+      })
+    : [];
   const healthById = new Map(health.map((h) => [h.sourceId, h]));
 
   const sourcesByCompany = new Map<string, SourceDefinition[]>();
@@ -321,7 +329,4 @@ async function main(): Promise<void> {
   console.log(`\nwrote data/coverage.json`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);

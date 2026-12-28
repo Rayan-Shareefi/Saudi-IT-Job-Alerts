@@ -89,7 +89,7 @@ export function recompute(row: StoredRow, votes: ReturnType<typeof votesFor>, no
   const text = row.description_text ?? "";
   const quality = textQualityOf(text, row.source_kind);
   const plausibility = judgePosting(row.title, text, row.url);
-  const scope = judgeScope(row.title, row.source_kind === "jsearch" ? null : row.department, text, quality);
+  const scope = judgeScope(row.title, row.source_kind === "jsearch" ? null : row.department, text, quality, row.company);
   const experience = detectExperience(row.title, text);
   const weakNotJob = !namesARole(row.title) || quality === "none" || text.trim().length < 150;
 

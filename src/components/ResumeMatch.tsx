@@ -263,7 +263,7 @@ export function ResumeMatch() {
               <dt style={{ color: "var(--ink-3)" }}>Level</dt>
               <dd style={{ color: "var(--ink-2)" }}>
                 {profile.isStudent
-                  ? "Student / new graduate — co-ops and internships are boosted"
+                  ? "Student / new graduate — internships and entry-level roles are boosted"
                   : `${EXPERIENCE_LABELS[profile.band]}${profile.years !== null ? ` (${profile.years} yrs stated)` : ""}`}
               </dd>
             </div>

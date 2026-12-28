@@ -34,6 +34,7 @@ import { COMPANIES, type CompanySeed } from "../src/lib/sources/companies";
 import { dynamicSources } from "../src/lib/sources/registry";
 import { isPlausiblePosting } from "../src/lib/plausible";
 import { matchSignatures, probeSlugs } from "./discover-ats";
+import { endRun } from "./end-run";
 
 const DRY = process.argv.includes("--dry");
 const PER_RUN = Number(process.argv[process.argv.indexOf("--max") + 1]) || 25;
@@ -138,7 +139,7 @@ async function findBoard(seed: CompanySeed, home: string): Promise<Board | null>
       const res = await request(url, { timeoutMs: 12000, retries: 0 });
       if (!res.ok) continue;
       const html = await res.text();
-      const found = matchSignatures(html, { ...seed, careersUrl: url });
+      const found = matchSignatures(html, { ...seed, careersUrl: url }, url);
       if (found.length) return { adapter: found[0].adapter, handle: found[0].handle, careersUrl: url, via: "page" };
       // A careers page with no ATS: read by the browser adapter.
       if (/vacanc|open (positions|roles)|job openings|current openings|وظائف|الوظائف الشاغرة/i.test(html)) {
@@ -291,7 +292,4 @@ async function main(): Promise<void> {
   );
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);

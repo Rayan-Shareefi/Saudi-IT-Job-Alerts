@@ -44,15 +44,15 @@ export async function recordVersion(id: string, version: string): Promise<void> 
 }
 
 /** The newest run a machine made, with its code version. */
-export async function latestRunBy(runner: string): Promise<Run | null> {
+export async function latestRunBy(runner: string): Promise<Pick<Run, "code_version" | "started_at" | "requested_at"> | null> {
   const { data } = await supabaseRead()
     .from("ingest_runs")
-    .select("*")
+    .select("code_version,started_at,requested_at")
     .eq("runner", runner)
     .order("requested_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return (data as Run) ?? null;
+  return data ?? null;
 }
 
 /** A run with no heartbeat for this long is reported as stalled. */

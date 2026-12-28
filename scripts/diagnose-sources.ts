@@ -12,6 +12,7 @@
 import "./load-env";
 import { readFileSync } from "node:fs";
 import { supabaseAdmin } from "../src/lib/db";
+import { endRun } from "./end-run";
 
 interface CoverageRow {
   company: string;
@@ -115,7 +116,4 @@ async function main(): Promise<void> {
   for (const [k, n] of Object.entries(by).sort((a, b) => b[1] - a[1])) console.log(`  ${k.padEnd(18)} ${n}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);

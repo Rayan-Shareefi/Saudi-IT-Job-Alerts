@@ -18,6 +18,7 @@ import "./load-env";
 import { writeFileSync } from "node:fs";
 import { fetchAllRows, isConfigured, supabasePublic } from "../src/lib/db";
 import { skillsInText } from "../src/lib/resume";
+import { withTexts } from "../src/lib/text-cache";
 import { TRACKS, type TrackId } from "../src/lib/types";
 
 export interface SkillDemand {
@@ -37,15 +38,18 @@ async function main(): Promise<void> {
   }
 
   const db = supabasePublic();
-  const rows = await fetchAllRows<{ title: string; description_text: string | null; tracks: string[] }>(
-    (from, to) =>
-      db
-        .from("jobs")
-        .select("title, description_text, tracks")
-        .eq("is_active", true)
-        .is("removed_at", null)
-        .range(from, to),
-    "skill demand",
+  const rows = await withTexts(
+    await fetchAllRows<{ id: string; text_hash: string | null; title: string; tracks: string[] }>(
+      (from, to) =>
+        db
+          .from("jobs")
+          .select("id, text_hash, title, tracks")
+          .eq("is_active", true)
+          .is("removed_at", null)
+          .order("id")
+          .range(from, to),
+      "skill demand",
+    ),
   );
 
   console.log(`reading ${rows.length} active postings...`);

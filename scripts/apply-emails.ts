@@ -3,7 +3,7 @@
  *
  * The first address becomes `careersEmail` when the employer has none;
  * everything else goes into `careersEmails` with the purpose the mailbox name
- * implies, so a co-op inbox is labelled as one in the UI.
+ * implies, so a trainee inbox is labelled as one in the UI.
  *
  *   npx tsx scripts/apply-emails.ts --dry
  *   npx tsx scripts/apply-emails.ts
@@ -68,8 +68,8 @@ function main(): void {
 
     let newTail = tail;
     if (!hasPrimary) {
-      // Prefer a general applications inbox as the primary; a co-op address is
-      // an addition, not the main route in.
+      // Prefer a general applications inbox as the primary; a trainee address
+      // is an addition, not the main route in.
       const idx = extras.findIndex((e) => !/co-?op|train|intern|student|graduate/i.test(e.address));
       const primary = extras.splice(idx >= 0 ? idx : 0, 1)[0];
       newTail = `${newTail}, careersEmail: "${esc(primary.address)}"`;

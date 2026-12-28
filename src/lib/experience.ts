@@ -1,3 +1,4 @@
+import { coopSentence, coopTitle } from "./coop";
 import { normalize } from "./text";
 import type { ExperienceBand } from "./types";
 
@@ -49,11 +50,11 @@ export interface ExperienceResult {
  * In the title they are decisive. In the body they are only trusted in phrases
  * that describe *this* posting ("this internship", "co-op students") - a
  * normal job whose benefits section mentions "our summer internship program"
- * used to be filed as an internship.
+ * used to be filed as an internship. What a co-op is: coop.ts.
  */
-const COOP_TITLE = /\b(co-?op|co op|cooperative (training|education|program))\b|تدريب تعاوني|التدريب التعاوني|متدرب تعاوني/;
 const INTERN_TITLE = /\b(intern|interns|internship|trainee|traineeship|apprentice|apprenticeship|summer training|tamheer)\b|تدريب صيفي|التدريب الصيفي|متدرب|متدربه|تمهير/;
-const COOP_BODY = /\b(this co-?op|co-?op (students?|trainees?|placement|opportunity)|cooperative training (program|opportunity|students?)|employment type: ?co-?op)\b|طلاب التدريب التعاوني|فرصه تدريب تعاوني/;
+/** A title that names the programme itself. "Trainee" does not: it can be a co-op. */
+const INTERN_NAMED = /\b(interns?|internships?|summer training|tamheer)\b|تدريب صيفي|التدريب الصيفي|تمهير/;
 const INTERN_BODY = /\b(this internship|internship (opportunity|position|role)|we are looking for (an? )?interns?|employment type: ?internship|seniority level: ?internship)\b|فرصه تدريب صيفي/;
 
 /** "Graduate programme", "fresh graduates" - entry level, but a real job. */
@@ -405,21 +406,23 @@ export function detectExperience(title: string, body: string): ExperienceResult 
 
   // Programmes first: an internship asking for "0-1 years" is still an
   // internship, and that is the filter that matters to a student.
-  if (COOP_TITLE.test(t)) {
-    return { band: "coop", minYears: 0, maxYears: 0, source: "programme", evidence: title, preferredOnly: false, seniorityHint: hint };
-  }
-  if (INTERN_TITLE.test(t)) {
-    return { band: "internship", minYears: 0, maxYears: 1, source: "programme", evidence: title, preferredOnly: false, seniorityHint: hint };
-  }
+  const coop = (evidence: string): ExperienceResult => ({ band: "coop", minYears: 0, maxYears: 0, source: "programme", evidence, preferredOnly: false, seniorityHint: hint });
+  if (coopTitle(title)) return coop(title);
+  const internTitle = INTERN_TITLE.test(t);
   // Body-only programme wording counts only when no real requirement says
   // otherwise - a 3-year role that mentions "co-op students" is not a co-op.
-  if (!statedRequired || statedRequired.min === 0) {
-    if (COOP_BODY.test(normalize(body))) {
-      return { band: "coop", minYears: 0, maxYears: 0, source: "programme", evidence: firstSentenceMatching(body, COOP_BODY), preferredOnly: false, seniorityHint: hint };
-    }
-    if (INTERN_BODY.test(normalize(body))) {
-      return { band: "internship", minYears: 0, maxYears: 1, source: "programme", evidence: firstSentenceMatching(body, INTERN_BODY), preferredOnly: false, seniorityHint: hint };
-    }
+  const noYearsRequired = !statedRequired || statedRequired.min === 0;
+  // "IT Trainee" is a co-op when its text says so. A title that says internship
+  // is not, even one open to co-op students.
+  if (noYearsRequired && !INTERN_NAMED.test(t)) {
+    const sentence = coopSentence(body, internTitle);
+    if (sentence) return coop(sentence);
+  }
+  if (internTitle) {
+    return { band: "internship", minYears: 0, maxYears: 1, source: "programme", evidence: title, preferredOnly: false, seniorityHint: hint };
+  }
+  if (noYearsRequired && INTERN_BODY.test(normalize(body))) {
+    return { band: "internship", minYears: 0, maxYears: 1, source: "programme", evidence: firstSentenceMatching(body, INTERN_BODY), preferredOnly: false, seniorityHint: hint };
   }
 
   if (stated) {

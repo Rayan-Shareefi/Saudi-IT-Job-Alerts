@@ -8,12 +8,13 @@ import { ApplyByEmail } from "@/components/ApplyByEmail";
 import { FailingSources } from "@/components/FailingSources";
 import { HumanIntervene } from "@/components/HumanIntervene";
 import { UrlCheck } from "@/components/UrlCheck";
-import { SetupNotice } from "@/components/SetupNotice";
-import { isConfigured, openUrlFindings, urlDecisions, sourceHealth, sourceReports, urlCheckProgress } from "@/lib/db";
+import { CopyNotice, SetupNotice } from "@/components/SetupNotice";
+import { isConfigured, openUrlFindings, urlDecisions, urlCheckProgress } from "@/lib/db";
 import { BOARD_TABS, type BoardJob, type BoardTab } from "@/lib/board";
-import { loadBoard, tabCounts } from "@/lib/board-cache";
+import { keptCopy, keptFixes, keptHealth, keptReports, loadBoard, tabCounts } from "@/lib/board-cache";
+import { copiedCounts, copiedTab } from "@/lib/board-copy";
 import { COMPANIES } from "@/lib/sources/companies";
-import { disabledSources, latestFixes, readNothing, withOverrides, type FixPage, type FixRow } from "@/lib/source-fix";
+import { disabledSources, readNothing, withOverrides, type FixPage, type FixRow } from "@/lib/source-fix";
 import { dynamicSources, enabledSources, sourceById } from "@/lib/sources/registry";
 import { WaitingFixes } from "@/components/SourceFixer";
 import coverage from "../../data/coverage.json";
@@ -55,14 +56,7 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
     counts = await tabCounts();
   } catch (err) {
     // Supabase has closed the database (tabCounts lets no other error through).
-    // These two tabs do not need it.
-    return (
-      <>
-        <SetupNotice error={err instanceof Error ? err.message : String(err)} />
-        <BoardTabs active={tab} counts={{}} />
-        {tab === "email" ? <ApplyByEmail /> : tab === "human" ? <HumanInterveneBoundary /> : null}
-      </>
-    );
+    return PausedBoard({ tab, reason: err instanceof Error ? err.message : String(err) });
   }
   const isBoard = (BOARD_TABS as readonly string[]).includes(tab);
 
@@ -98,6 +92,39 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
+/** The database is closed: the board as last copied, to look at only. */
+async function PausedBoard({ tab, reason }: { tab: string; reason: string }) {
+  const copy = await keptCopy();
+  const counts = copiedCounts(copy);
+  // These two need no database.
+  const page = tab === "email" ? <ApplyByEmail /> : tab === "human" ? <HumanInterveneBoundary /> : null;
+  const pages = ["human", "email"];
+  // Nothing left in a copy that is too old.
+  if (!counts.all) {
+    return (
+      <>
+        <SetupNotice error={reason} />
+        <BoardTabs active={tab} counts={{}} only={pages} />
+        {page}
+      </>
+    );
+  }
+  return (
+    <>
+      <CopyNotice reason={reason} at={copy.at} note={copy.note} />
+      <BoardTabs active={tab} counts={counts} only={[...Object.keys(counts), ...pages]} />
+      {page ??
+        (tab in counts ? (
+          <Board jobs={copiedTab(copy, tab as BoardTab)} tab={tab} readOnly />
+        ) : (
+          <p className="surface px-6 py-12 text-center text-[13px]" style={{ borderRadius: "var(--radius-lg)", color: "var(--ink-2)" }}>
+            This tab is not in the copy. It is back when the database opens.
+          </p>
+        ))}
+    </>
+  );
+}
+
 async function BoardBoundary({ tab }: { tab: BoardTab }) {
   let jobs: BoardJob[];
   try {
@@ -116,7 +143,7 @@ async function BoardBoundary({ tab }: { tab: BoardTab }) {
 }
 
 async function SiteReportBoundary() {
-  const [rows, fixes] = await Promise.all([sourceReports().catch(() => []), latestFixes()]);
+  const [rows, fixes] = await Promise.all([keptReports().catch(() => []), keptFixes()]);
   return (
     <>
       <WaitingFixes page="sites" fixes={orphans(fixes, "sites", rows.filter((r) => r.verdict !== "email-only").map((r) => r.company))} />
@@ -126,7 +153,7 @@ async function SiteReportBoundary() {
 }
 
 async function HumanInterveneBoundary() {
-  const fixes = await latestFixes();
+  const fixes = await keptFixes();
   const shown = (coverage as { rows: Array<{ company: string; needsHuman: boolean; verdict: string }> }).rows.filter((r) => r.needsHuman && r.verdict !== "email-only").map((r) => r.company);
   return (
     <>
@@ -142,10 +169,10 @@ function TabNote({ tab }: { tab: BoardTab }) {
     unclassified:
       "Full postings the AI jury has not read yet. The laptop reads them every two hours; each one then moves to All jobs or Hidden. Nothing uncertain stays here.",
     review:
-      "Co-op and internship openings outside cyber / cloud. You asked to judge these yourself: Keep moves one to All jobs, Hide removes it. Physical security is never here.",
+      "Technology internships outside cyber / cloud. You asked to judge these yourself: Keep moves one to All jobs, Hide removes it. Security-guard work is never here.",
     saudi: "Verified cyber / cloud roles in Saudi Arabia whose posting does not say the city. Not in All jobs, which is Riyadh only.",
     senior: "Roles that state 5 or more years, or have a senior title (Senior, Lead, Principal, Manager, Head, Director...) with no years stated. Kept out of All jobs.",
-    hidden: "Out of scope, too old, not in Saudi Arabia, not a job, or not proven (the models disagreed or could not tell), each with its reason. Keep brings one back.",
+    hidden: "Out of scope, too old, not in Saudi Arabia, not a job, or not proven (the models disagreed or could not tell), each with its reason. Keep brings one back. Co-op jobs are left out of every tab, this one too.",
     saved: "Everything you saved or applied to. Nothing here is removed automatically, even after the posting closes.",
     linkedin: "LinkedIn job listings and company hiring posts.",
     boards: "Seen on JSearch (Indeed, Bayt, Glassdoor and others), Sabbar, Workable, Telegram channels, Careerjet or Jooble. A job that is also on the employer's own site or LinkedIn shows in those tabs too.",
@@ -164,7 +191,7 @@ async function UrlCheckBoundary() {
     openUrlFindings().catch(() => []),
     urlDecisions().catch(() => []),
     urlCheckProgress().catch(() => ({ checked: 0, open: 0 })),
-    latestFixes(),
+    keptFixes(),
   ]);
   return (
     <>
@@ -175,7 +202,7 @@ async function UrlCheckBoundary() {
 }
 
 async function FailingSourcesBoundary() {
-  const [fixes, disabled, dynamic] = await Promise.all([latestFixes(), disabledSources(), dynamicSources()]);
+  const [fixes, disabled, dynamic] = await Promise.all([keptFixes(), disabledSources(), dynamicSources()]);
   // A source a fix replaced or switched off is no longer run, so its last
   // status stays "failing" for good: shown for three days with the fix, then gone.
   const gone = new Set([...disabled, ...dynamic.flatMap((d) => d.replaces ?? [])]);
@@ -185,7 +212,7 @@ async function FailingSourcesBoundary() {
       .map((f) => f.sourceId as string),
   );
   try {
-    const health = await sourceHealth();
+    const health = await keptHealth();
     const live = new Set(withOverrides(enabledSources({ includeBrowser: true }), dynamic, disabled).map((s) => s.id));
     const rows = health.filter((h) => !h.ok && (!gone.has(h.sourceId) || recentFix.has(h.sourceId)));
     const empty = health.filter((h) => readNothing(h, live) || (recentFix.has(h.sourceId) && h.ok && h.fetched === 0));

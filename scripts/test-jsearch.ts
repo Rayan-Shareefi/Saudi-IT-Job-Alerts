@@ -179,7 +179,8 @@ const SCENARIOS: Scenario[] = [
 
 async function runScenario(s: Scenario, port: number, server: Server & { impl?: Scenario }): Promise<string | null> {
   server.impl = s;
-  process.env.JSEARCH_BASE_URL = `http://127.0.0.1:${port}`;
+  // Numbers in the address, which must not be taken for the answer's status.
+  process.env.JSEARCH_BASE_URL = `http://127.0.0.1:${port}/429/403/404`;
   // Every JSearch variable is cleared first: these run in one process, and a
   // key left behind by an earlier scenario silently joins the rotation in the
   // next one.

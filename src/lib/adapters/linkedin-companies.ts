@@ -1,3 +1,4 @@
+import { coopTitle } from "../coop";
 import { supabaseAdmin } from "../db";
 import { envFlag, envInt } from "../env";
 import { imageText, stopOcr } from "../ocr";
@@ -19,7 +20,7 @@ import { HIRING, postTitle } from "./linkedin-posts";
  *
  * The list of companies fills itself from the company named on every
  * LinkedIn job card (linkedin_companies). A pass visits a few, the longest-
- * unvisited first; hiring, co-op and internship posts from the last 30 days
+ * unvisited first; hiring and internship posts from the last 30 days
  * are kept, with the text in their pictures read when the post is short. Same
  * pacing and the same rule as every LinkedIn request: stop at the first
  * refusal, keep what was read.
@@ -131,7 +132,7 @@ export const linkedinCompanies = async (source: SourceDefinition): Promise<RawJo
         if (!HIRING.test(text)) continue;
         const firstLine = text.split("\n").map((l) => l.trim()).find((l) => l.length >= 8) ?? "";
         const title = postTitle(text) ?? (announcesOpenings(firstLine) ? firstLine.slice(0, 140) : null);
-        if (!title) continue;
+        if (!title || coopTitle(title)) continue;
         found++;
         out.push({
           sourceId: source.id,

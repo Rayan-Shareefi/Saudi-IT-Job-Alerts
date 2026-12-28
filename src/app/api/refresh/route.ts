@@ -4,8 +4,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isAuthorised, writeSecret } from "@/lib/auth";
 import { dispatchWorkflow, latestRun, latestRunBy, markStalled, queueRun, type RunScope } from "@/lib/runs";
+import { copiedAt } from "@/lib/board-cache";
 import { usage } from "@/lib/budget";
 import { supabaseRead } from "@/lib/db";
+import { dayName, downloads, downloadsPause } from "@/lib/meter";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -58,12 +60,15 @@ export async function GET() {
   try {
     // Housekeeping needs the service key; reading progress does not.
     await markStalled().catch(() => {});
-    const [company, api, jsearch, platformList, laptopRun] = await Promise.all([
+    const [company, api, jsearch, platformList, laptopRun, used, copied] = await Promise.all([
       latestRun("company"),
       latestRun("api"),
       usage("jsearch"),
       platforms().catch(() => []),
       latestRunBy("laptop").catch(() => null),
+      downloads(),
+      // Not looked at is not the same as not there.
+      copiedAt().catch(() => undefined),
     ]);
     // Which code the laptop ran last, against what this site was built from
     // (Vercel deploys every push to main): a copied folder ran old code for
@@ -81,7 +86,7 @@ export async function GET() {
           }
         : null;
     const latest = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null;
-    return NextResponse.json({ ok: true, runs: { company, api }, jsearch: { used: jsearch.requests, cap: jsearch.cap.requests }, platforms: platformList, laptop, latest });
+    return NextResponse.json({ ok: true, runs: { company, api }, jsearch: { used: jsearch.requests, cap: jsearch.cap.requests }, downloads: { ...used, until: dayName(used.until) }, copiedAt: copied, platforms: platformList, laptop, latest });
   } catch (err) {
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
   }
@@ -102,6 +107,9 @@ export async function POST(req: Request) {
   } catch {
     /* no body: company boards, the safe default */
   }
+
+  const pause = await downloadsPause();
+  if (pause) return NextResponse.json({ ok: false, error: pause }, { status: 503 });
 
   const { run, existing } = await queueRun(scope, withJsearch ? "button+jsearch" : "button");
   if (existing) return NextResponse.json({ ok: true, run, existing: true, message: "Already running - following it." });

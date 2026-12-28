@@ -1,4 +1,6 @@
-import { sourceHealth, isConfigured } from "@/lib/db";
+import { keptHealth } from "@/lib/board-cache";
+import { isConfigured } from "@/lib/db";
+import { databaseClosed } from "@/lib/meter";
 import { sourceStats } from "@/lib/sources/registry";
 import { sectorCounts, COMPANIES, type CompanySeed } from "@/lib/sources/companies";
 
@@ -26,13 +28,14 @@ export default async function SourcesPage() {
   const stats = sourceStats();
   const sectors = sectorCounts();
 
-  let health: Awaited<ReturnType<typeof sourceHealth>> = [];
+  let health: Awaited<ReturnType<typeof keptHealth>> = [];
   let healthError: string | null = null;
   if (isConfigured()) {
     try {
-      health = await sourceHealth();
+      health = await keptHealth();
     } catch (err) {
-      healthError = err instanceof Error ? err.message : String(err);
+      const message = err instanceof Error ? err.message : String(err);
+      healthError = databaseClosed(message) ?? message;
     }
   }
 

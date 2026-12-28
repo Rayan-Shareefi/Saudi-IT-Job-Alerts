@@ -2,10 +2,12 @@ import * as cheerio from "cheerio";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { reserve } from "../budget";
+import { coopTitle } from "../coop";
 import { fetchAllRows, supabaseAdmin } from "../db";
 import { envFlag, envInt } from "../env";
 import { seniorityOf } from "../experience";
 import { htmlToText, sleep, toIso } from "../http";
+import { isCloudSecurityTitle } from "../scope";
 import { storedTexts } from "../text-cache";
 import type { RawJob, SourceDefinition } from "../types";
 import { MissingCredential } from "./aggregators";
@@ -30,32 +32,42 @@ import { MissingCredential } from "./aggregators";
  */
 
 // Cybersecurity, cloud and cloud security only (DevOps dropped by the owner on
-// 2026-10-21). A pass reads a few of these in turn, so the longer list costs
-// nothing per pass; each term just comes round less often.
+// 2026-10-21). A pass reads five of these in turn, so the longer list costs
+// nothing per pass; each term just comes round less often. Every fifth is
+// cloud security, so each pass asks for the job the owner is after.
 const SEARCHES = [
-  "cybersecurity",
-  "information security",
-  "SOC analyst",
-  "GRC cybersecurity",
-  "penetration testing",
-  "security engineer",
-  "cloud engineer",
   "cloud security",
-  "cybersecurity internship",
-  "cooperative training",
-  "أمن سيبراني",
+  "cybersecurity",
+  "SOC analyst",
+  "cloud engineer",
+  "information security",
+
   "cloud security engineer",
+  "security engineer",
+  "GRC cybersecurity",
+  "cybersecurity internship",
+  "أمن سيبراني",
+
+  "AWS security",
+  "penetration testing",
   "security analyst",
+  "cloud architect",
   "identity and access management",
+
+  "cloud security architect",
   "incident response",
   "vulnerability management",
+  "AWS",
+  "cybersecurity graduate",
+
+  "Azure security",
   "threat intelligence",
   "application security",
-  "cloud architect",
-  "AWS",
   "Azure",
-  "cybersecurity graduate",
   "security trainee",
+
+  "DevSecOps",
+  "أمن السحابة",
 ];
 
 const LOCATION = "Riyadh, Riyadh, Saudi Arabia";
@@ -238,16 +250,19 @@ export async function gentleGet(url: string): Promise<string> {
 const PAGE_SIZE = 10;
 
 /**
- * Which listings to open first, since a pass opens at most 25. Co-op,
- * internship and junior titles first, senior titles last: a senior title goes
- * to the 5+ tab on its title alone (state.ts), so its text changes nothing.
- * Newest first within each group.
+ * Which listings to open first, since a pass opens at most 25. Cloud security
+ * titles first, then internship and junior ones, senior titles last: a senior
+ * title goes to the 5+ tab on its title alone (state.ts), so its text changes
+ * nothing. Newest first within each group. Co-ops are not opened at all.
  */
 export function byUsefulness(cards: LinkedInCard[]): LinkedInCard[] {
-  const rank = (c: LinkedInCard) => (PROGRAMME_TITLE.test(c.title) ? 0 : seniorityOf(c.title) === "senior" ? 2 : 1);
-  return [...cards].sort((a, b) => rank(a) - rank(b) || String(b.postedAt ?? "").localeCompare(String(a.postedAt ?? "")));
+  const rank = (c: LinkedInCard) =>
+    seniorityOf(c.title) === "senior" ? 3 : isCloudSecurityTitle(c.title) ? 0 : PROGRAMME_TITLE.test(c.title) ? 1 : 2;
+  return cards
+    .filter((c) => !coopTitle(c.title))
+    .sort((a, b) => rank(a) - rank(b) || String(b.postedAt ?? "").localeCompare(String(a.postedAt ?? "")));
 }
-const PROGRAMME_TITLE = /\b(intern\w*|co-?op|cooperative|trainee\w*|graduate|apprentice\w*|tamheer)\b|تدريب|تمهير|خريج/i;
+const PROGRAMME_TITLE = /\b(intern\w*|trainee\w*|graduate|apprentice\w*|tamheer)\b|تدريب|تمهير|خريج/i;
 
 /**
  * Where the search rotation stands, kept on the laptop between passes so each

@@ -1,4 +1,5 @@
 import { detectCity } from "../classify";
+import { coopQuoteHolds } from "../coop";
 import { detectExperience } from "../experience";
 import { cloudTermsIn, securityTermsIn, type ScopeArea } from "../scope";
 import { normalize } from "../text";
@@ -66,10 +67,7 @@ function namesAPlace(quote: string): boolean {
   return city !== "ksa-other" && city !== "remote-ksa";
 }
 
-const PROGRAMME = {
-  coop: /co-?op|cooperative|تعاوني/i,
-  internship: /intern|trainee|apprentic|تدريب|متدرب|تمهير/i,
-};
+const INTERNSHIP = /intern|trainee|apprentic|تدريب|متدرب|تمهير/i;
 
 export function verifyAnswer(
   answer: Answer,
@@ -142,7 +140,10 @@ export function verifyAnswer(
   let programme: Vote["programme"] = null;
   let programmeEvidence: string | null = null;
   if ((answer.programme === "coop" || answer.programme === "internship") && check(answer.programme_quote)) {
-    if (PROGRAMME[answer.programme].test(normalize(answer.programme_quote ?? ""))) {
+    const quote = answer.programme_quote ?? "";
+    // A co-op claim hides the posting for good, so it has to be about the
+    // posting itself, not a job that supervises co-op students (coop.ts).
+    if (answer.programme === "coop" ? coopQuoteHolds(quote, posting) : INTERNSHIP.test(normalize(quote))) {
       programme = answer.programme;
       programmeEvidence = answer.programme_quote?.trim() ?? null;
     }

@@ -14,7 +14,7 @@ import { companyKey, shortHash, titleKey } from "../company-key";
 import { envStr } from "../env";
 import { normalize } from "../text";
 import { relativeToIso } from "../relative-date";
-import { getJson, htmlToText, toIso } from "../http";
+import { getJson, htmlToText, HttpError, toIso } from "../http";
 import type { RawJob, SourceDefinition } from "../types";
 import type { Adapter } from "./ats";
 
@@ -29,6 +29,20 @@ import type { Adapter } from "./ats";
  * often never say it.
  */
 export const QUERY_TERMS = [
+  // Cloud security first: the job the owner is after (2026-12-27). By its own
+  // names, and by what such postings say when their title does not.
+  "cloud security",
+  "cloud security engineer",
+  "cloud security architect",
+  "cloud security analyst",
+  "AWS security",
+  "Azure security",
+  "Kubernetes security",
+  "cloud compliance",
+  "CSPM",
+  "DevSecOps",
+  "أمن السحابة",
+  "الأمن السحابي",
   "cybersecurity",
   "cyber security",
   "information security",
@@ -49,26 +63,19 @@ export const QUERY_TERMS = [
   "أمن المعلومات",
   "cloud engineer",
   "cloud architect",
-  "cloud security",
   "AWS",
   "Azure",
   "Google Cloud",
-  "DevSecOps",
-  "cloud security engineer",
   "cloud infrastructure",
   "الحوسبة السحابية",
 ] as const;
 
 /**
- * Student-intake searches. Saudi employers advertise these under distinct
- * names - the cooperative training semester (التدريب التعاوني) is a separate
- * intake from a summer internship - so searching for "internship" alone misses
- * most of them.
+ * Internship and graduate searches. Saudi employers advertise these under
+ * distinct names, so searching for "internship" alone misses most of them.
+ * Co-op training is not searched for any more (coop.ts).
  */
 export const STUDENT_TERMS = [
-  "cooperative training",
-  "co-op training",
-  "تدريب تعاوني",
   "internship",
   "summer internship",
   "تدريب صيفي",
@@ -77,7 +84,6 @@ export const STUDENT_TERMS = [
   "fresh graduate",
   "cybersecurity internship",
   "cloud internship",
-  "security co-op",
   "تدريب أمن سيبراني",
 ] as const;
 
@@ -299,22 +305,25 @@ const JSEARCH_PAGES = (() => {
  */
 export const JSEARCH_SWEEPS: Array<{ query: string; internOnly?: boolean; arabic?: boolean; pages?: number }> = [
   /*
-   * Security + cloud only since 2026-10-13. The five broadest sweeps read two
+   * Security + cloud only since 2026-10-13. The four broadest sweeps read two
    * pages, the rest one: fifteen requests a run, twice a week, ~130 a month
    * of the 150 budget (raised from ten on 2026-10-22, when October had used 8;
-   * a second page of a broad query is all new results).
+   * a second page of a broad query is all new results). GRC's second page
+   * became the DevSecOps sweep on 2026-12-27: cloud security under its other
+   * common title.
    *
    * English sweeps ask for English results: left to the Saudi default,
    * "cybersecurity in Riyadh" returned 3 postings from small Arabic boards
    * with no dates; with language=en, 10 - mostly LinkedIn, with exact dates
    * (2026-10-20). One Arabic sweep keeps the Arabic-only postings.
    */
+  { query: "cloud security in Riyadh", pages: 2 },
+  { query: "DevSecOps in Riyadh" },
   { query: "cybersecurity in Riyadh", pages: 2 },
   { query: "SOC analyst in Riyadh", pages: 2 },
-  { query: "information security GRC in Riyadh", pages: 2 },
+  { query: "information security GRC in Riyadh" },
   { query: "penetration tester in Riyadh" },
   { query: "cloud engineer in Riyadh", pages: 2 },
-  { query: "cloud security in Riyadh", pages: 2 },
   { query: "information security analyst in Riyadh" },
   { query: "cybersecurity internship in Riyadh", internOnly: true },
   { query: "cybersecurity graduate program Saudi Arabia" },
@@ -471,15 +480,18 @@ export const jsearch: Adapter = async (source) => {
         delivered = true;
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
+        // The answer's own status. The message also holds the address, and a
+        // "429" somewhere in that was read as a key out of quota (2026-12-27).
+        const status = err instanceof HttpError ? err.status : 0;
 
-        if (message.includes("429")) {
+        if (status === 429) {
           // This key is spent for the month. Move to the next one and retry the
           // same sweep, so the switch costs nothing but a redirect.
           exhausted.push(keyIndex + 1);
           keyIndex++;
           continue;
         }
-        if (message.includes("401") || message.includes("403")) {
+        if (status === 401 || status === 403) {
           /*
            * The key was refused. Almost always a key from one platform sent to
            * the other - the two use different hosts and different headers, and
@@ -496,7 +508,7 @@ export const jsearch: Adapter = async (source) => {
               }.`,
           );
         }
-        if (message.includes("404")) {
+        if (status === 404) {
           throw new Error(`JSearch endpoint rejected the request (${message}) - check the path`);
         }
         // A one-off failure on this sweep; keep the key and move on.

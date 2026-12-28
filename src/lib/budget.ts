@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "./db";
 import { envInt } from "./env";
+import { whyClosed } from "./meter";
 
 /**
  * One budget for every free quota, shared by GitHub Actions, the laptop worker
@@ -94,6 +95,8 @@ export async function reserve(provider: Provider, use: { requests?: number; toke
     p_cap_tokens: cap.tokens,
   });
   if (error) {
+    // Closed: the use cannot be counted, nor what it brings be saved.
+    if (whyClosed()) return false;
     // A broken budget table must not stop collection; say so loudly instead.
     console.warn(`[budget] could not check ${provider}: ${error.message}`);
     return true;

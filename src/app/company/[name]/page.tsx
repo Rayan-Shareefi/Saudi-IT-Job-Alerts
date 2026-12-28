@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CompanyFilters } from "@/components/CompanyFilters";
+import { SetupNotice } from "@/components/SetupNotice";
 import { queryJobs, isConfigured } from "@/lib/db";
+import type { JobRecord } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -34,26 +36,34 @@ export default async function CompanyPage({
    * and parentheses that made the search unreliable - "Saudi National Bank
    * (SNB)" - are no longer a problem either.
    */
-  const query = { city: "all", limit: 1000, sort: "newest" as const, company };
+  // With the texts: a card here opens its posting without asking again.
+  const query = { city: "all", limit: 1000, sort: "newest" as const, company, texts: true };
   if (!isConfigured()) notFound();
-  const { jobs } = await queryJobs(query);
+  const back = (
+    <Link href="/" className="text-[13px] font-medium no-underline hover:underline" style={{ color: "var(--ink-3)" }}>
+      &larr; All companies
+    </Link>
+  );
+  let jobs: JobRecord[];
+  try {
+    ({ jobs } = await queryJobs(query));
+  } catch (err) {
+    // The database is closed (or down): say so, instead of an error page.
+    return (
+      <div className="py-1">
+        {back}
+        <SetupNotice error={err instanceof Error ? err.message : String(err)} />
+      </div>
+    );
+  }
   const mine = jobs.filter((j) => j.company === company);
 
-
-  const students = mine.filter(
-    (j) => j.experienceBand === "coop" || j.experienceBand === "internship",
-  ).length;
+  const interns = mine.filter((j) => j.experienceBand === "internship").length;
   const riyadh = mine.filter((j) => j.city === "riyadh").length;
 
   return (
     <div className="py-1">
-      <Link
-        href="/"
-        className="text-[13px] font-medium no-underline hover:underline"
-        style={{ color: "var(--ink-3)" }}
-      >
-        &larr; All companies
-      </Link>
+      {back}
 
       <h1 className="mt-3 text-xl font-bold sm:text-2xl" style={{ color: "var(--ink)" }}>
         {company}
@@ -61,7 +71,7 @@ export default async function CompanyPage({
       <p className="mt-1 text-[13px]" style={{ color: "var(--ink-2)" }}>
         {mine.length} open role{mine.length === 1 ? "" : "s"}
         {riyadh > 0 && <> &middot; {riyadh} confirmed Riyadh</>}
-        {students > 0 && <> &middot; {students} co-op / internship</>}
+        {interns > 0 && <> &middot; {interns} internship{interns === 1 ? "" : "s"}</>}
       </p>
 
       <div className="mt-5">

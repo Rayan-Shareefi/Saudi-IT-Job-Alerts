@@ -33,7 +33,7 @@ const IT_TERM =
 
 /** Arabic equivalents, for the government and university boards. */
 const IT_TERM_AR =
-  /(تقنية المعلومات|تقنيات المعلومات|أمن سيبراني|الأمن السيبراني|أمن المعلومات|شبكات|برمجة|مبرمج|مطور|قواعد البيانات|الحوسبة|حاسب آلي|الذكاء الاصطناعي|تحليل البيانات|علوم البيانات|الدعم الفني|نظم المعلومات|البنية التحتية|سحابية)/;
+  /(تقنية المعلومات|تقنيات المعلومات|أمن سيبراني|الأمن السيبراني|أمن المعلومات|شبكات|برمجة|مبرمج|مطور|قواعد البيانات|الحوسبة|حاسب آلي|الذكاء الاصطناعي|تحليل البيانات|علوم البيانات|الدعم الفني|نظم المعلومات|البنية التحتية|سحابية|سحاب|سيبران|امن المعلومات|امن معلومات)/;
 
 /* -------------------------------------------------------------------------- */
 /* other professions                                                           */
@@ -163,7 +163,7 @@ export function judgeRelevance(
   /*
    * A programme or vacancy announcement names no role either, but it is an
    * opening, and its text lists the fields it takes - usually in Arabic. Elm's
-   * co-op programme reached Telegram as "شركة علم تعلن بدء التسجيل في برنامج
+   * training programme reached Telegram as "شركة علم تعلن بدء التسجيل في برنامج
    * التدريب التعاوني" and was dropped here as not technical (2026-10-21). So
    * for those titles the text is read too, Arabic terms counting; the scope
    * check still decides whether it is security or cloud work.

@@ -3,8 +3,8 @@
  *
  * Every wrong answer here has a cost. A false positive becomes a source that
  * gets polled forever and yields one posting or none; a false negative loses a
- * whole graduate or co-op portal, which is exactly the kind of listing this
- * board exists to surface.
+ * whole graduate or internship portal. Pages only for co-op training are not
+ * wanted since 2026-12-27 (src/lib/coop.ts).
  *
  *   npm run test:secondary
  */
@@ -21,14 +21,15 @@ const CASES: Array<[string, boolean, string]> = [
   ["https://www.se.com.sa/ar-SA/Whoweare/About-Company/Internal-Audit/", false, "internal audit"],
   ["https://nour.net.sa/connectivity/internet-service-provider-in-ksa/", false, "internet service page"],
   ["https://www.linkedin.com/company/acme/jobs/", false, "third-party board"],
+  ["https://careers.stc.com.sa/go/Cooperative-Training/7736023/", false, "stc's co-op board"],
+  ["https://careers.petrorabigh.com/pages/university-college-co-op-program", false, "Petro Rabigh's co-op programme"],
+  ["https://sa.zain.com/about/co-op-program/", false, "Zain's co-op page"],
 
   // Real second boards.
   ["https://careers.theredsea.sa/go/Job-Opportunities/7716923/", true, "a listing"],
   ["https://www.sabic.com/en/careers/middle-east-africa/students-and-fresh-graduates", true, "graduate portal"],
-  ["https://careers.stc.com.sa/go/Cooperative-Training/7736023/", true, "co-op board"],
-  ["https://careers.petrorabigh.com/pages/university-college-co-op-program", true, "university co-op programme"],
   ["https://www.pif.gov.sa/en/careers/graduate-development-program/", true, "graduate scheme"],
-  ["https://sa.zain.com/about/co-op-program/", true, "co-op page under /about/"],
+  ["https://kpmg.com/sa/en/careers/coop-and-internship-programs.html", true, "KPMG's page holds internships too"],
   ["https://fa-eueh.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/", true, "Oracle board, no hint word in the URL"],
 ];
 

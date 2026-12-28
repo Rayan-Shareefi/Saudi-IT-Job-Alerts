@@ -1,8 +1,8 @@
 name: JSearch (twice a week, capped)
 
-# JSearch bills one request per page against ~200/month per key. Ten sweeps at
-# one page each, twice a week, is ~87 requests a month of the app's 150 cap
-# (budget.ts). It is the only legitimate route to Indeed, Glassdoor, Bayt and
+# JSearch bills one request per page against ~200/month per key. Eleven sweeps,
+# the four broadest reading two pages, are 15 requests a run: twice a week that
+# is ~130 a month of the app's 150 cap (budget.ts). It is the only legitimate route to Indeed, Glassdoor, Bayt and
 # Naukrigulf, which block automated readers. Never add JSearch to a frequent
 # schedule: the old nightly run exhausted the plan on 2026-10-11.
 

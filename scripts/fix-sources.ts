@@ -58,6 +58,7 @@ import {
 import { checkCareersUrl } from "../src/lib/url-check";
 import { isPublicUrl, PrivateAddressRefused } from "../src/lib/net-guard";
 import { matchSignatures, probeSlugs } from "./discover-ats";
+import { endRun } from "./end-run";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -241,7 +242,7 @@ async function checkUrl(company: string, url: string): Promise<Outcome> {
   if (page.status >= 400) return { url, verdict: "unreachable", why: `HTTP ${page.status}`, linkedinSlug };
 
   const seed = { ...seedFor(company), careersUrl: page.finalUrl };
-  const ats = matchSignatures(`${page.finalUrl} ${page.html}`, seed)[0];
+  const ats = matchSignatures(`${page.finalUrl} ${page.html}`, seed, page.finalUrl)[0];
   let board: FoundBoard | null = ats
     ? { adapter: ats.adapter, handle: ats.handle, handle2: ats.handle2, url: page.finalUrl, needsBrowser: false }
     : /"@type"\s*:\s*"JobPosting"/.test(page.html)
@@ -599,7 +600,4 @@ async function main(): Promise<void> {
 
 main()
   .then(() => process.exit(0))
-  .catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+  .catch(endRun);

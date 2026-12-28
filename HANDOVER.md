@@ -1,7 +1,7 @@
 # Saudi Job Alert - handover and runbook
 
 Rewritten 2026-10-14, after the rebuild for verified cybersecurity and cloud
-roles. Part 1 is for the owner, running this without any AI assistant. Part 2
+roles; brought up to date 2026-12-27 (cloud security first, no co-ops). Part 1 is for the owner, running this without any AI assistant. Part 2
 is for whoever changes the code next. Numbers carry the date they were
 measured and the command that re-measures them.
 
@@ -11,12 +11,16 @@ measured and the command that re-measures them.
 
 ## What it is
 
-A personal job board for co-op, internships and entry-level work in
-**cybersecurity and cloud** in Riyadh.
+A personal job board for **cloud security, cybersecurity and cloud** work in
+Riyadh, cloud security first.
 
 - Riyadh only. Cybersecurity, cloud and cloud security only, judged from the
   whole posting, not the title (SOC and GRC roles often never say
   "cybersecurity").
+- "Security" always means cyber security. Guards, CCTV, loss prevention and
+  the security manager of a hotel or a site are never shown.
+- No co-ops: the owner has one (2026-12-27). Internships, Tamheer and graduate
+  programmes stay.
 - DevOps / SRE / Platform roles are out (the owner's choice, 2026-10-21),
   unless the title itself is cloud or security work ("Cloud DevOps Engineer",
   "DevSecOps"). Network roles count only when the duties are security work.
@@ -35,8 +39,8 @@ A personal job board for co-op, internships and entry-level work in
 
 | Machine | What it does | When |
 |---|---|---|
-| **GitHub Actions** | Company job boards and the free platforms; the nightly scan of every company career page; the 3-day email; JSearch twice a week | On a schedule, and when you press a Search button |
-| **The laptop** | LinkedIn listings and hiring posts (pictures read too), the platforms GitHub has not read in 3 hours, the local AI reviewer, co-op watch, finding new employers, instant alerts; every company site on request (launcher **F**) or if GitHub misses a day | Always on; every 2 hours. Watch it with **Saudi Job Alert** on the desktop |
+| **GitHub Actions** | Company job boards and the free platforms, and a copy of the board for when the database is closed; the nightly scan of every company career page; the 3-day email; JSearch twice a week | On a schedule, and when you press a Search button |
+| **The laptop** | LinkedIn listings and hiring posts (pictures read too), the platforms GitHub has not read in 3 hours, the local AI reviewer, finding new employers, instant alerts; every company site on request (launcher **F**) or if GitHub misses a day | Always on; every 2 hours. Watch it with **Saudi Job Alert** on the desktop |
 | **Vercel** | The website | Always |
 | **Supabase** | The database | Always |
 
@@ -46,11 +50,11 @@ Laptop setup: [docs/laptop-setup.md](docs/laptop-setup.md).
 
 | Tab | What is in it | What you do |
 |---|---|---|
-| **All jobs** | Every verified vacancy. Order: time-sensitive, recommended, co-op, internship, then the rest - each group newest *posting* first, undated ones last | Apply. Pressing Apply also saves the job |
+| **All jobs** | Every verified vacancy. Order: time-sensitive, cloud security, recommended, internship, then the rest - each group newest *posting* first, undated ones last | Apply. Pressing Apply also saves the job |
 | **Saved** | Everything you saved or applied to. Never removed automatically | Remove when done |
 | **Company sites / LinkedIn / Job boards** | All jobs, by every platform the vacancy was seen on (a job on a company site and on LinkedIn is in both tabs) | - |
 | **Waiting for the jury** | Full postings the AI jury has not read yet; each then moves to All jobs or Hidden | Nothing - it empties itself |
-| **Your call** | Co-op and internships in technology outside cyber / cloud | **Keep or Hide.** Your decision is final and permanent |
+| **Your call** | Internships in technology outside cyber / cloud | **Keep or Hide.** Your decision is final and permanent |
 | **Saudi Arabia** | Verified cyber / cloud roles in Saudi Arabia whose city is not stated | Keep moves one to All jobs if you know it is Riyadh |
 | **5+ years** | Roles that state 5+ years, or a senior title with no years stated | For later |
 | **Hidden** | Everything else, each with its reason (out of scope, too old, not Riyadh, not a job) | Keep brings one back |
@@ -91,8 +95,8 @@ cloud work, and the date the full posting was read.
 
 | Platform | How it is read |
 |---|---|
-| **LinkedIn** | From the laptop, no login: public job listings (rotating keyword searches, plus each known company's own jobs by its LinkedIn id) and **company pages** - their hiring, co-op and internship posts, pictures read by OCR. The company list fills itself from every job card (`linkedin_companies`). The signed-in post search is off unless `LINKEDIN_SEARCH_POSTS=1`. Also arrives through JSearch |
-| **Indeed, Glassdoor, Bayt, Naukrigulf** | They block automated readers (security checks; Naukrigulf's data needs its app's private ids), so through **JSearch** (Google's job listings), twice a week: ten searches, the five broadest two pages deep, ~130 of the 150 free requests a month. A JSearch result also says which other sites carry the same job |
+| **LinkedIn** | From the laptop, no login: public job listings (rotating keyword searches, plus each known company's own jobs by its LinkedIn id) and **company pages** - their hiring and internship posts, pictures read by OCR. The company list fills itself from every job card (`linkedin_companies`). The signed-in post search is off unless `LINKEDIN_SEARCH_POSTS=1`. Also arrives through JSearch |
+| **Indeed, Glassdoor, Bayt, Naukrigulf** | They block automated readers (security checks; Naukrigulf's data needs its app's private ids), so through **JSearch** (Google's job listings), twice a week: eleven searches, the four broadest two pages deep, ~130 of the 150 free requests a month. A JSearch result also says which other sites carry the same job |
 | **Google Jobs (SerpApi)** | Free plan, 250 searches a month (no card). Searches "<employer> jobs" for the employers whose own site cannot be read (the Site report), longest-searched-ago first; runs with JSearch twice a week and from "include JSearch". Key: `SERPAPI_KEY` |
 | **Jooble, Careerjet** | Their free APIs |
 | **Sabbar** | Its public job sitemap (robots.txt allows it), then the job pages; twice a day |
@@ -111,9 +115,12 @@ its own board added (`discover-employers`).
   answer any **Waiting for your decision** cards on the repair pages. That is
   the last check on everything automatic, and each decision makes the next
   ones better.
-- **The email** every 3 days lists new verified jobs. A separate instant email
-  arrives for time-sensitive ones (application forms, deadlines within a week)
-  and co-op watch hits.
+- **The email** every 3 days lists the verified jobs found since the last one. A
+  separate instant email arrives for time-sensitive ones (application forms,
+  deadlines within a week).
+- **Database downloads this month**, under the Search buttons, says how much of
+  the free 5 GB is used. The app watches it by itself: near the limit it stops
+  searching, emails you once, and starts again when the new month begins.
 - **Weekly, by itself:** the laptop re-reads 20 random jobs on the board with
   the strongest free model (`scripts/accuracy-check.ts`). Any it doubts get a
   **Double-check** badge (with a Keep button) and one email lists them; Keep
@@ -133,7 +140,9 @@ its own board added (`discover-employers`).
 | A wrong job is shown | Same | Hide it |
 | GitHub email "All jobs have failed" | A workflow failed | Open the run on GitHub, Actions tab; the failing step says why |
 | Supabase says the project is paused | Free projects pause after a week with no activity | Restore it from the Supabase dashboard (it should never happen while the schedule runs) |
-| The board says it is paused and every run fails with "Supabase has closed the database" | The free plan's 5 GB of downloads a month are used up (2026-12-26) | Wait. It opens again by itself when the next billing period starts; the date is on the Supabase dashboard under Billing. Nothing is lost. See trap 30 |
+| The page says "New searches are paused" and shows the jobs as of a certain day; runs on GitHub end early with the notice "Supabase has closed the database" | The free plan's 5 GB of downloads a month are used up (2026-12-26). Every search waits, and no run fails, so GitHub sends no emails. The page shows the copy GitHub keeps outside the database, to look at only | Wait. It opens again by itself when the next billing period starts (the page names the day), and the searches go on at their next time. Nothing is lost. See trap 30 |
+| Under the Search buttons: "The copy of this board for when the database is closed ..." | GitHub has not renewed that copy for a day, or the website cannot read it | "was last renewed": open the last "Ingest jobs" run on GitHub and look at "Copy the board" and "publish". "cannot read it": `SUPABASE_SERVICE_ROLE_KEY` must be the same in GitHub's secrets and on Vercel |
+| Email "searches are paused until ..." | 90% of the free downloads are used; the rest keeps the website open | Nothing. It starts again by itself on that day |
 
 ## Keys and where they live (never paste them into a chat)
 
@@ -213,7 +222,17 @@ evidence (prompt-injection guard). Failed claims are abstentions.
 - A full posting no model has read yet waits ("Waiting for the jury"); once
   read it is shown or hidden. A snippet cannot be read further, so a vague one
   is hidden at once - unless its own title says security or cloud work.
-- Physical security (guards, CCTV, loss prevention) is never cybersecurity.
+- Physical security (guards, CCTV, loss prevention) is never cybersecurity, and
+  no model can overrule that (`guardingOrCyber`, scope.ts). Guards share words
+  with the SOC ("incident response", "risk assessment"), so those count for
+  nothing beside guarding duties. A bare "Security Manager" or "Security
+  Specialist" with nothing cyber in it is not shown: hidden for good when the
+  duties are guarding, hidden but restorable when nothing can be read.
+- A co-op is hidden whatever else it says (`coop.ts`): the title says co-op, or
+  the text describes cooperative training and the title does not say
+  internship. It beats an earlier Keep and is in no tab or count, Hidden
+  included. One you saved stays under Saved. The rows are kept, so taking the
+  rule out brings them back.
 - A senior title with no years stated counts as 5+; so does a stated range
   that reaches 5 ("2-5", "4-8").
 - DevOps / SRE / Platform titles are out, an owner's exclusion no model can
@@ -221,12 +240,12 @@ evidence (prompt-injection guard). Failed claims are abstentions.
 - "Saudi Arabia" alone is not evidence of another city: a model's location
   quote must name a place (`namesAPlace`, verify.ts).
 - Saudi Arabia with no city: the "Saudi Arabia" tab.
-- Co-op and internships in technology that miss the rules are the owner's
-  call ("Your call" tab); physical security, sales, legal and other
-  non-technology programmes are not.
+- Internships in technology that miss the rules are the owner's call ("Your
+  call" tab); physical security, sales, legal and other non-technology
+  programmes are not.
 
 Nothing is deleted: every hidden posting is restorable, and the owner's
-Keep / Hide beats everything.
+Keep / Hide beats everything but the co-op rule.
 
 **To change a rule safely:** add the regression case first (the suites below
 say which real posting each case is for), change the rule, run `npm run test`,
@@ -236,35 +255,45 @@ then `npm run reclassify -- --dry` and read the "moves" before applying.
 
 | Module | Question | Suite | Cases |
 |---|---|---|---|
-| `src/lib/plausible.ts` | Is it a job posting? (cookies, buttons, people's names) | `test:plausible` | 146 |
-| `src/lib/relevance.ts` | Is it IT at all? (ingest gate) | `test:relevance` | 76 |
-| `src/lib/classify.ts` | City, tracks, closing date | `test:location` | 19 |
-| `src/lib/experience.ts` | Years required, with the sentence | `test:experience` | 61 |
-| `src/lib/scope.ts` | Cybersecurity / cloud? | `test:scope` | 73 |
-| `src/lib/judge/*`, `src/lib/state.ts` | Jury, evidence check, arbiter | `test:judge` | 102 |
-| `src/lib/dedupe.ts` | One card per vacancy | `test:dedupe` | 19 |
-| `src/lib/adapters/linkedin*.ts` | LinkedIn listings and posts | `test:linkedin` | 37 |
-| `src/lib/digest.ts` | Email sender handling | `test:digest` | 13 |
+| `src/lib/plausible.ts` | Is it a job posting? (cookies, buttons, people's names) | `test:plausible` | 169 |
+| `src/lib/relevance.ts` | Is it IT at all? (ingest gate) | `test:relevance` | 82 |
+| `src/lib/classify.ts` | City, tracks, closing date | `test:location` | 31 |
+| `src/lib/experience.ts` | Years required, with the sentence | `test:experience` | 68 |
+| `src/lib/coop.ts` | Is it a co-op, or does it only mention one? | `test:coop` | 74 |
+| `src/lib/scope.ts` | Cybersecurity / cloud, or a guard? | `test:scope` | 137 |
+| `src/lib/judge/*`, `src/lib/state.ts` | Jury, evidence check, arbiter | `test:judge` | 128 |
+| `src/lib/dedupe.ts` | One card per vacancy | `test:dedupe` | 23 |
+| `src/lib/adapters/linkedin*.ts` | LinkedIn listings and posts | `test:linkedin` | 47 |
+| `src/lib/adapters/enterprise.ts` | SuccessFactors career sites: the list, the places, the full posting | `test:career-sites` | 30 |
+| `src/lib/adapters/telegram.ts` | Telegram channels | `test:telegram` | 37 |
+| `src/lib/adapters/aggregators.ts` | JSearch: keys, quota, sweeps | `test:jsearch` (mock, not in `npm run test`) | 15 |
+| `src/lib/sources/secondary.ts` | Is this link a second board of the same employer? | `test:secondary` | 17 |
+| `src/lib/adapters/llm.ts` | Are the titles a model read really on the page? | `test:llm` | 9 |
+| `src/lib/relative-date.ts` | "3 days ago", "قبل ١٥ يومًا" | `test:dates` | 40 |
+| `src/lib/digest.ts` | Email sender handling, how far back a digest looks | `test:digest` | 18 |
 | `src/lib/resume.ts` | CV match ("Recommended") | `test:matching` | 7 |
 | `src/lib/source-fix.ts`, `scripts/fix-sources.ts` | Source repairs: robots.txt, bot protection, learned choices, overrides | `test:fixes` | 33 |
 | `src/lib/recommended-company.ts` | "Recommended Company" badge | `test:badges` | 18 |
 | `src/lib/ai-reader.ts` | AI page reader: grounding, the link to a list | `test:ai-reader` | 18 |
 | `src/lib/adapters/serpapi.ts` | Google Jobs through SerpApi | `test:serpapi` (mock) | 14 |
-| `src/lib/text-cache.ts`, `src/lib/disk-copy.ts`, `loadJudgements` | What each machine keeps instead of downloading it again; a closed database | `test:copies` (mock) | 36 |
+| `src/lib/text-cache.ts`, `src/lib/disk-copy.ts`, `loadJudgements` | What each machine keeps instead of downloading it again | `test:copies` (mock) | 29 |
+| `src/lib/meter.ts` | What was downloaded from Supabase this month; when searches slow down and stop | `test:meter` (mock) | 57 |
+| `scripts/end-run.ts`, `whyClosed` in `src/lib/meter.ts` | A closed database: every scheduled command, the laptop and the Search button wait, without a failed run or an email | `test:closed` (mock) | 27 |
+| `src/lib/board-copy.ts`, `scripts/save-board.ts` | The board's copy outside the database: what is in it, who can open it, what is still shown days later | `test:board-copy` (mock) | 40 |
 | `scripts/accuracy-check.ts` | Weekly re-read of shown jobs ("Double-check" badge, one email) | - | live |
 
 Other key files: `src/lib/review.ts` (recompute states), `src/lib/board.ts`
-(what each tab holds), `src/lib/board-cache.ts` (the website's copy of it, read
-again only after a change), `src/lib/runs.ts` (run tracking for the buttons),
+(what each tab holds), `src/lib/board-cache.ts` (the website's copy of it and of
+the repair pages' tables, read again only after a change), `src/lib/runs.ts` (run tracking for the buttons),
 `src/lib/budget.ts` (free quotas), `src/lib/alerts.ts` (instant emails),
-`scripts/local-worker.ts` (the laptop), `scripts/coop-watch.ts`,
+`scripts/local-worker.ts` (the laptop),
 `scripts/discover-employers.ts`, `scripts/diagnose-sources.ts` (Site report).
 
 ## Commands
 
 ```bash
 npm run verify            # live end-to-end checks
-npm run test              # every suite above (822 cases)
+npm run test              # every suite above but the JSearch mock (1153 cases)
 npm run reclassify        # recompute states (no fetching, no model calls); --dry to preview
 npm run dedupe            # rebuild duplicate groups; --dry to preview
 npm run judge             # run the AI jury; --max N, --deadline-min N
@@ -407,14 +436,84 @@ npm run fix:bytes         # repair regex escapes mangled by shell edits
     billing period: on 2026-12-26 every run failed and the board was empty.
     Each search, duplicate check, review and jury pass downloaded every posting
     with its text, and each page view its tab's: about 50 MB for one quiet
-    laptop cycle on a made-up board of 1,370 postings, now 1.4 MB, and 600 KB
-    for one page view, now 1 KB until something changes. A machine downloads a text
+    laptop cycle on a made-up board of 1,370 postings, then 1.4 MB, and 600 KB
+    for one page view, then 1 KB until something changes. A machine downloads a text
     once (`text-cache.ts`, in `data/cache-texts.json`; GitHub keeps the file
     between runs with actions/cache), the jury's answers once, and the website
     reads the board once per change. So never select `description_text` for
     many rows, use `withTexts`; pass the `rows` on instead of loading them
-    again; and run `npm run verify` after a change, not in a loop - it
-    downloads the board several times.
+    again.
+    **It must not happen twice**: Supabase forgives going over once, and closes
+    the project at once the next time. So the app counts every answer itself
+    (`meter.ts`, through `db.ts`; provider "supabase" in `api_usage`, in bytes
+    before compression, so rather too many than too few). Ahead of an even pace
+    GitHub's four-hourly pass runs once a day and the laptop every 12 hours; at
+    90% searches and the jury stop and the rest keeps the website open; one email
+    a month says so. The month starts on the day in `SUPABASE_BILLING_DAY` (the 31st);
+    `BUDGET_SUPABASE_MB=0` turns the limit off, for a paid plan. Expected use is
+    about 1 GB a month. The same numbers under the Search buttons and in
+    `npm run verify` (473 KB a run, before 5.5 MB).
+    **A closed database is a pause, not a failure.** GitHub emails the owner
+    about every scheduled run that fails: five a day from 2026-12-26. Every
+    answer passes through `meter.ts`, so a 402 is noticed whoever asked
+    (`whyClosed`). Searches, the jury, the laptop and the Search button ask
+    `downloadsPause` first; a search that is cut off half-way reads no further
+    site, no free quota is spent, no system email is sent, and the script ends
+    through `endRun` with a notice and exit code 0. End a new scheduled script
+    the same way: `test:closed` starts every command in the workflows against a
+    closed database. Nothing goes by the date, because Supabase may open it
+    late: each scheduled start takes one look.
+    **The jobs stay visible.** A closed database first left the page with a
+    notice and nothing else. So after every pass GitHub writes the board, all
+    tabs but Hidden and with the texts for Details, to one file
+    (`save-board.ts`, `board-copy.ts`), and the `publish` job of `ingest.yml`
+    puts it in this repository's release `board-copy`. The website reads it only
+    while the database is closed, and leaves out what has closed or passed 30
+    days since. The repository is public and the file says what the owner saved,
+    so it is encrypted with a key made from `SUPABASE_SERVICE_ROLE_KEY`: GitHub
+    and Vercel need the same one. `npm run verify` and a line under the Search
+    buttons say when the copy is old or cannot be read.
+    `data/board-copy.json` is the first copy, from before GitHub had made one: a
+    search of the company sites and the free APIs on 2026-12-28, without the
+    owner's marks and without the postings' texts. Once GitHub has published its own it is not used again and can
+    go, with its line in `board-cache.ts`.
+31. **Nineteen boards were login portals.** Every SuccessFactors source pointed at
+    the page where candidates sign in (career*.successfactors.*), which lists
+    nothing, so ACWA Power, Alfanar, Alstom, SAP and others read "ok, 0" for
+    months (trap 20). Their public career sites have a plain `/search/` page
+    that robots.txt allows. The adapter reads that, follows a portal to it,
+    and `discover-ats.ts` stores the public address (2026-12-27). Thirteen were
+    corrected; Almarai, Ericsson, NetApp, OpenText, Wipro and Fujitsu still hold
+    a portal address, so "ok, 0" from those six proves nothing.
+32. **Another library's bug can end a whole search.** undici 7.30.1 (it comes
+    with cheerio) died with an uncaught "assert(!this.paused)" when a site hung
+    up in the middle of a read, and took the pass with it. 7.30.5 fixes it. If a
+    pass ends with an error from inside node_modules, look for a newer version
+    before looking for a fault here.
+33. **Read the status, never the message.** The JSearch reader looked for "429"
+    in the error text, which holds the address too: a "404" from a server on
+    port 64298 counted as "out of quota". It asks `HttpError.status` now.
+34. **"Security" is two professions.** Hotels, malls and construction sites
+    advertise "Security Manager" and "Security Supervisor" with words the SOC
+    uses. Before 2026-12-27 a few passed as cyber security. Test a change to
+    scope.ts against both kinds (44 cases in `test:scope`).
+35. **The city can be in the title.** Deloitte writes "Saudi Arabia", or nothing,
+    in the location field and lists its other openings under each posting. So a
+    Jeddah job was "city not stated" and one in Ramallah was Riyadh.
+    `detectCity` reads the title before the description (2026-12-28).
+
+## State on 2026-12-28
+
+The database is closed until 31 December (trap 30), so the board could not be
+counted; the changes of these days were tried on a local copy, and the website
+shows `data/board-copy.json`. First things to do when it opens:
+`npm run reclassify -- --dry`, then `npm run verify`, which now also checks that
+no co-op and no guard job is on the board, and, after the first pass, that
+GitHub's copy of the board can be read.
+
+```
+sources 754 discovered, tests 1153 cases
+```
 
 ## State on 2026-10-15
 

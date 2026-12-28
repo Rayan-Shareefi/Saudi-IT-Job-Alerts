@@ -7,6 +7,7 @@
  * count grows without code changes.
  */
 import discovered from "../../../data/discovered.json";
+import { coopPage } from "../coop";
 import type { SourceDefinition } from "../types";
 
 interface DiscoveredFile {
@@ -81,8 +82,8 @@ export const AGGREGATOR_SOURCES: SourceDefinition[] = [
     enabled: true,
   },
   {
-    // Company pages without signing in: their hiring, co-op and internship
-    // posts. Laptop only (LINKEDIN_ENABLED=1), a few companies a pass.
+    // Company pages without signing in: their hiring and internship posts.
+    // Laptop only (LINKEDIN_ENABLED=1), a few companies a pass.
     id: "linkedin-companies",
     label: "LinkedIn company pages",
     kind: "linkedin-post",
@@ -308,7 +309,8 @@ export async function dynamicSources(): Promise<SourceDefinition[]> {
   try {
     const { supabaseAdmin } = await import("../db");
     const { data } = await supabaseAdmin().from("dynamic_sources").select("*").eq("enabled", true);
-    return (data ?? []).map((r) => ({
+    // A co-op page added before they were ruled out stays stored, unread (coop.ts).
+    return (data ?? []).filter((r) => !coopPage(String(r.handle))).map((r) => ({
       id: String(r.id),
       label: String(r.label),
       company: String(r.company),

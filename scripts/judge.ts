@@ -12,7 +12,7 @@
  * Each posting text is read once per prompt version; re-runs cost nothing.
  */
 import "./load-env";
-import { judgeScope } from "../src/lib/scope";
+import { isCloudSecurityTitle, judgeScope } from "../src/lib/scope";
 import { rebuildDuplicates } from "../src/lib/dedupe";
 import { recompute, recomputeStates, loadActiveRows, type Recomputed } from "../src/lib/review";
 import { judgeOne, loadJudgements, recentExamples, votesFor, warmUp, AUDIT_SAMPLE, type JuryStats } from "../src/lib/judge/run";
@@ -20,7 +20,9 @@ import { jurors, seniors } from "../src/lib/judge/providers";
 import { shortHash } from "../src/lib/company-key";
 import { normalize } from "../src/lib/text";
 import { mapLimit } from "../src/lib/http";
+import { downloadsPause, whyClosed } from "../src/lib/meter";
 import { detectExperience } from "../src/lib/experience";
+import { endRun, notice } from "./end-run";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(`--${name}`);
@@ -29,6 +31,9 @@ function arg(name: string): string | undefined {
 const has = (n: string) => process.argv.includes(`--${n}`);
 
 async function main(): Promise<void> {
+  const pause = await downloadsPause();
+  if (pause) return notice(pause);
+
   const max = Number(arg("max") ?? 60);
   const deadlineMin = Number(arg("deadline-min") ?? 0);
   const deadline = deadlineMin > 0 ? Date.now() + deadlineMin * 60_000 : Infinity;
@@ -70,23 +75,24 @@ async function main(): Promise<void> {
    * rules settled decisively are read only as an audit sample, which is how
    * the rules' own error rate gets measured.
    *
-   * Order: student intakes first, then what the rules lean towards keeping,
-   * then the unclear middle, then what they lean towards dropping - so a short
-   * run spends its quota where it matters most.
+   * Order: cloud security first (the job the owner is after), then
+   * internships, then what the rules lean towards keeping, the unclear middle
+   * and what they lean towards dropping - so a short run spends its quota
+   * where it matters most.
    */
-  const settledByOtherRules = new Set(["too_old", "stale", "closed", "not_riyadh", "not_a_job", "human"]);
+  const settledByOtherRules = new Set(["too_old", "stale", "closed", "not_riyadh", "not_a_job", "human", "coop"]);
   const queue = rows
     .filter((r) => r.human_override === null && !r.duplicate_of)
     .map((r) => {
       const stored = judgements.get(r.text_hash ?? "") ?? [];
       const decision = recompute(r, votesFor(r, stored)).decision;
-      const scope = judgeScope(r.title, r.department, r.description_text, (r.text_quality ?? "none") as never);
+      const scope = judgeScope(r.title, r.department, r.description_text, (r.text_quality ?? "none") as never, r.company);
       const exp = detectExperience(r.title, r.description_text ?? "");
       const audit = scope.confidence === "decisive" && Number.parseInt((r.text_hash ?? "0").slice(0, 4), 16) / 0xffff < AUDIT_SAMPLE;
       const open = decision.state === "unclassified" || decision.state === "needs_review";
       const worth = !settledByOtherRules.has(decision.hiddenReason ?? "") && (open || audit);
       const priority =
-        (exp.source === "programme" ? 0 : 10) +
+        (isCloudSecurityTitle(r.title) ? 0 : exp.source === "programme" ? 10 : 20) +
         (scope.verdict === "in" ? 0 : scope.verdict === "unclear" ? 1 : 2) +
         (scope.confidence === "decisive" ? 5 : 0);
       return { r, worth, audit, priority, stored };
@@ -106,6 +112,7 @@ async function main(): Promise<void> {
   let stop = "";
   const read = new Set<string>();
   await mapLimit(queue.slice(0, max), Number(arg("concurrency") ?? 2), async ({ r, audit }) => {
+    stop ||= whyClosed() ?? "";
     if (stop) return;
     if (Date.now() > deadline) {
       stop = "deadline reached";
@@ -156,7 +163,4 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);

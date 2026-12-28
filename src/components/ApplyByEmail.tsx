@@ -24,7 +24,7 @@ export function ApplyByEmail() {
           {withEmail.length} employers take CVs by email, across {addressCount} addresses.
         </strong>{" "}
         No job board exists to poll, so these will never appear in the job list. Several employers
-        run more than one inbox — SITE takes co-op and trainee applications separately from
+        run more than one inbox — SITE takes trainee applications separately from
         permanent roles — so every address is listed with what it is for, and with the page it came
         from so you can check it before sending.
       </div>
@@ -51,8 +51,8 @@ export function ApplyByEmail() {
                   {c.sector.replace(/-/g, " ")}
                 </p>
 
-                {/* Every address, each with what it is for. Sending a co-op
-                    application to the general careers inbox is how it gets
+                {/* Every address, each with what it is for. Sending an
+                    internship application to the general inbox is how it gets
                     ignored, so the distinction is worth the extra line. */}
                 <div className="mt-3 flex flex-col gap-2">
                   {emails.map((e) => (
@@ -60,7 +60,7 @@ export function ApplyByEmail() {
                       <a
                         href={`mailto:${e.address}?subject=${encodeURIComponent(
                           /co-?op|train|intern|student|graduate/i.test(e.address)
-                            ? "Co-op / internship application - Riyadh"
+                            ? "Internship application - Riyadh"
                             : "Application - technology role, Riyadh",
                         )}`}
                         className="block truncate text-[13px] font-semibold underline-offset-2 hover:underline"

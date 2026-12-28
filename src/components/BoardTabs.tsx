@@ -22,7 +22,7 @@ export const TABS: TabDef[] = [
   { id: "linkedin", label: "LinkedIn", hint: "LinkedIn job listings and company hiring posts" },
   { id: "boards", label: "Job boards", hint: "JSearch (Indeed, Bayt, Glassdoor...), Sabbar, Workable, Telegram, Careerjet and Jooble" },
   { id: "unclassified", label: "Waiting for the jury", hint: "Full postings the AI jury has not read yet - each one ends up shown or hidden" },
-  { id: "review", label: "Your call", hint: "Co-op and internships outside cyber/cloud - your Keep / Hide decides" },
+  { id: "review", label: "Your call", hint: "Technology internships outside cyber/cloud - your Keep / Hide decides" },
   { id: "saudi", label: "Saudi Arabia", hint: "Verified cyber / cloud roles in Saudi Arabia whose city is not stated" },
   { id: "senior", label: "5+ years", hint: "Roles that state 5 or more years, or have a senior title - kept for later" },
   { id: "hidden", label: "Hidden", hint: "Out of scope, too old, not Riyadh, not a job - with the reason, restorable" },
@@ -33,11 +33,12 @@ export const TABS: TabDef[] = [
   { id: "failing", label: "Failing sources", hint: "Sources erroring on the last run" },
 ];
 
-export function BoardTabs({ active, counts }: { active: string; counts: Record<string, number> }) {
+/** `only`: the tabs there are; all of them when left out. */
+export function BoardTabs({ active, counts, only }: { active: string; counts: Record<string, number>; only?: string[] }) {
   return (
     <div className="mb-4">
       <TabScroller label="Board sections">
-        {TABS.map((t) => {
+        {TABS.filter((t) => !only || only.includes(t.id)).map((t) => {
           const on = t.id === active;
           const count = counts[t.id];
           return (

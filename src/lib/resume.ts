@@ -378,9 +378,9 @@ export function scoreJob(job: ScorableJob, profile: ResumeProfile): MatchResult 
 
   const jobBand = job.experienceBand ?? "unknown";
   let bandScore = 0;
-  if (profile.isStudent && (jobBand === "coop" || jobBand === "internship")) {
+  if (profile.isStudent && jobBand === "internship") {
     bandScore = 20;
-    reasons.push("a co-op or internship, which is what your CV is aimed at");
+    reasons.push("an internship, which fits a student's CV");
   } else if (jobBand === "unknown" || profile.band === "unknown") {
     bandScore = 8;
   } else if (jobBand === profile.band) {

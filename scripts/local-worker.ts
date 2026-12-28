@@ -18,7 +18,7 @@
  *      not succeeded in 26 hours;
  *   5. the AI jury over what the rules could not settle, with the local
  *      Ollama model as an extra, unlimited juror; then instant alerts;
- *   6. co-op watch, employer discovery, and the weekly AI model check.
+ *   6. employer discovery, and the weekly AI model check.
  *
  * Each step is a separate child process: a crash in one step never stops the
  * worker, and every step runs the code currently on disk (a long-lived process
@@ -40,6 +40,7 @@ import { sendSystemAlert, sendTimeSensitiveAlerts } from "../src/lib/alerts";
 import { PROFILE_DIR } from "../src/lib/adapters/linkedin-posts";
 import { supabaseAdmin } from "../src/lib/db";
 import { sleep } from "../src/lib/http";
+import { downloads, downloadsPause, TIGHT_GAP_MS } from "../src/lib/meter";
 import { queueFix } from "../src/lib/source-fix";
 
 const ONCE = process.argv.includes("--once");
@@ -362,6 +363,8 @@ async function pickUpQueued(): Promise<void> {
   const { count: mine } = await db.from("source_fixes").select("id", { count: "exact", head: true }).eq("status", "queued").eq("requested_by", "user");
   const { count: auto } = await db.from("source_fixes").select("id", { count: "exact", head: true }).eq("status", "queued").eq("requested_by", "auto");
   if (mine || (auto && minutesSince(readState().fixRunAt) >= 45)) {
+    // Checking a site is a search too: these wait with the others.
+    if (await downloadsPause()) return;
     writeState({ fixRunAt: new Date().toISOString() });
     await runStep("source repair", "scripts/fix-sources.ts", ["--max", "25", "--deadline-min", "40"], 50, `${mine ?? 0} from you, ${auto ?? 0} automatic waiting`);
   }
@@ -409,7 +412,6 @@ const FIRST_GUESS: Record<string, number> = {
   platforms: 6,
   companies: 100,
   jury: 20,
-  coop: 3,
   discovery: 15,
   models: 10,
 };
@@ -447,10 +449,10 @@ async function plan(full: boolean): Promise<Planned[]> {
     });
   }
   /*
-   * Company pages, without signing in: their hiring, co-op and internship
-   * posts. Replaced the signed-in post search as the way to read posts
-   * (2026-10-21): that search mixed in adverts and AI-written posts, and its
-   * page showed the reader nothing at all.
+   * Company pages, without signing in: their hiring and internship posts.
+   * Replaced the signed-in post search as the way to read posts (2026-10-21):
+   * that search mixed in adverts and AI-written posts, and its page showed the
+   * reader nothing at all.
    */
   if (envFlag("LINKEDIN_ENABLED") && linkedinTurn("linkedinCompaniesAt", "LinkedIn company pages")) {
     steps.push({
@@ -500,7 +502,6 @@ async function plan(full: boolean): Promise<Planned[]> {
     steps.push({ key: "companies", name: "Company sites (every employer board)", script: "scripts/ingest.ts", args: ["--scope", "company", "--no-metered", "--order", "stale-first", "--deadline-min", "120", "--no-review", "--trigger", full ? "laptop-full" : "laptop-fallback"], timeoutMin: 150 });
   }
   steps.push({ key: "jury", name: "AI jury", script: "scripts/judge.ts", args: ["--max", String(envInt("WORKER_JUDGE_MAX", 80)), "--deadline-min", "60"], timeoutMin: 75 });
-  steps.push({ key: "coop", name: "co-op watch", script: "scripts/coop-watch.ts", args: [], timeoutMin: 30 });
   steps.push({ key: "discovery", name: "employer discovery", script: "scripts/discover-employers.ts", args: [], timeoutMin: 30 });
   // Weekly: move to newer free AI models, only ones that pass every test
   // posting (docs/ai-models.md). Recorded first, so a crash cannot repeat it.
@@ -530,11 +531,17 @@ async function plan(full: boolean): Promise<Planned[]> {
   return steps;
 }
 
-async function cycle(full = false): Promise<void> {
+/** One search. Returns why it did not run, or was cut short; null when it ran. */
+async function cycle(full = false): Promise<string | null> {
   // Before the run is tracked: an update restarts the worker right here, and
   // the fresh copy runs this cycle (lastCycleAt is not written yet).
   selfUpdate();
   writeState({ lastCycleAt: new Date().toISOString() });
+  let pause = await downloadsPause();
+  if (pause) {
+    log(pause);
+    return pause;
+  }
   const tracker = await startRun("worker", full ? "full" : "schedule", "laptop");
   if (tracker) await recordVersion(tracker.id, codeVersion());
   try {
@@ -545,6 +552,12 @@ async function cycle(full = false): Promise<void> {
     let left = total;
     for (const s of steps) {
       left -= estimate(s.key);
+      // The database can close, or the month's share be used up, half-way.
+      pause = await downloadsPause();
+      if (pause) {
+        log(pause);
+        break;
+      }
       if (s.when && !s.when()) {
         log(`${s.name}: skipped - LinkedIn asked us to slow down a moment ago`);
         continue;
@@ -562,11 +575,17 @@ async function cycle(full = false): Promise<void> {
         if (sent) log(`alerted ${sent} time-sensitive item(s)`);
       }
     }
-    if (tracker) await finishRun(tracker.id, "done");
+    if (tracker) await finishRun(tracker.id, pause ? "failed" : "done", { error: pause });
   } catch (err) {
     log(`cycle failed: ${err instanceof Error ? err.message : err}`);
     if (tracker) await finishRun(tracker.id, "failed", { error: String(err).slice(0, 400) });
   }
+  return pause;
+}
+
+/** Two hours between searches; twelve while this month's downloads run ahead of the month (meter.ts). While searches are paused, a look every two hours. */
+async function gap(): Promise<number> {
+  return (await downloads()).room === "tight" ? Math.max(CYCLE_MS, TIGHT_GAP_MS) : CYCLE_MS;
 }
 
 async function main(): Promise<void> {
@@ -582,7 +601,8 @@ async function main(): Promise<void> {
     process.exit(1); // the task restarts it, re-reading .env.local
   }
   const last = readState().lastCycleAt;
-  let nextCycle = last ? new Date(last).getTime() + CYCLE_MS : 0;
+  let nextCycle = last ? new Date(last).getTime() + (await gap()) : 0;
+  let paused = false;
   if (nextCycle > Date.now()) log(`resuming the schedule: next cycle at ${clock(nextCycle)} (press N in the launcher to run now)`);
   for (;;) {
     try {
@@ -605,15 +625,15 @@ async function main(): Promise<void> {
         nextCycle = 0;
       }
       if (Date.now() >= nextCycle) {
-        await cycle(full);
-        nextCycle = Date.now() + CYCLE_MS;
-        log(`cycle finished - next at ${clock(nextCycle)}; checking for button runs every 2 min`);
+        paused = (await cycle(full)) !== null;
+        nextCycle = Date.now() + (await gap());
+        log(`${paused ? "searches are paused - looking again" : "cycle finished - next"} at ${clock(nextCycle)}; checking for button runs every 2 min`);
       }
     } catch (err) {
       log(`loop error: ${err instanceof Error ? err.message : err}`);
     }
     if (ONCE) return;
-    await beat(`idle - next search around ${clock(nextCycle)}`, 0, nextCycle);
+    await beat(`${paused ? "paused - looking again" : "idle - next search"} around ${clock(nextCycle)}`, 0, nextCycle);
     // Sleep in short steps so a run-now request is noticed within seconds.
     const asked = () => existsSync(RUN_NOW) || existsSync(RUN_FULL) || existsSync(RESTART);
     for (let waited = 0; waited < POLL_MS && !asked(); waited += 5000) await sleep(5000);

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { coopTitle } from "../coop";
 import { envFlag, envInt, envStr } from "../env";
 import { sleep } from "../http";
 import { namesARole } from "../plausible";
@@ -32,17 +33,16 @@ import { MissingCredential } from "./aggregators";
 export const PROFILE_DIR = envStr("LINKEDIN_PROFILE_DIR") ?? join(process.cwd(), ".linkedin-profile");
 
 const SEARCHES = [
+  "hiring cloud security Riyadh",
   "hiring cybersecurity Riyadh",
   "hiring SOC analyst Riyadh",
   "hiring cloud engineer Riyadh",
   "cybersecurity internship Riyadh",
-  "co-op cybersecurity Riyadh",
-  "تدريب تعاوني أمن سيبراني",
   "توظيف أمن سيبراني الرياض",
   "hiring GRC Riyadh",
 ];
 
-export const HIRING = /\b(hiring|we('| a)re looking|join (our|the) team|vacanc|open (role|position)|opportunit|apply|internship|co-?op|graduate program)\b|نبحث|توظيف|فرصه|فرصة|وظيف|تدريب تعاوني|شاغر/i;
+export const HIRING = /\b(hiring|we('| a)re looking|join (our|the) team|vacanc|open (role|position)|opportunit|apply|internship|graduate program)\b|نبحث|توظيف|فرصه|فرصة|وظيف|شاغر/i;
 
 export class LinkedInChallenge extends Error {
   constructor(why: string) {
@@ -259,7 +259,7 @@ export const linkedinPosts = async (source: SourceDefinition): Promise<RawJob[]>
       if (!HIRING.test(text)) continue;
       hiring++;
       const title = postTitle(text);
-      if (!title) continue;
+      if (!title || coopTitle(title)) continue;
       const id = p.urn.match(/activity:(\d+)/)?.[1] ?? p.urn;
       out.push({
         sourceId: source.id,

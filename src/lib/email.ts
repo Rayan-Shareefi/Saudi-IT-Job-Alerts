@@ -5,9 +5,9 @@ import { byPostTime } from "./post-time";
  * The digest email, every 3 days.
  *
  * Only verified vacancies (review_state "show", one per vacancy), in the same
- * order as the board: time-sensitive, then recommended for the CV, then co-op,
- * then internships, then everything else newest first. Every experience claim
- * is the posting's own sentence.
+ * order as the board: time-sensitive, then cloud security, then recommended for
+ * the CV, then internships, then everything else newest first. Every experience
+ * claim is the posting's own sentence. No co-ops (coop.ts).
  *
  * Written as inline-styled tables on purpose: Gmail, Outlook and iOS Mail strip
  * <style> blocks and ignore flexbox.
@@ -39,15 +39,16 @@ function timeSensitive(job: JobRecord): boolean {
   return days >= 0 && days <= 7;
 }
 
+const isCloudSecurity = (job: JobRecord): boolean => job.focus.includes("Cloud Security");
+
 /** The board's default order, so the email and the site agree. */
 export function digestOrder(jobs: JobRecord[], recommended = new Set<string>()): JobRecord[] {
   const rank = (j: JobRecord) =>
-    timeSensitive(j) ? 0 : recommended.has(j.id) ? 1 : j.experienceBand === "coop" ? 2 : j.experienceBand === "internship" ? 3 : 4;
+    timeSensitive(j) ? 0 : isCloudSecurity(j) ? 1 : recommended.has(j.id) ? 2 : j.experienceBand === "internship" ? 3 : 4;
   return [...jobs].sort((a, b) => rank(a) - rank(b) || byPostTime(a, b));
 }
 
 function experienceText(j: JobRecord): string {
-  if (j.experienceBand === "coop") return "Co-op training";
   if (j.experienceBand === "internship") return "Internship";
   if (j.minYears !== null && j.maxYears !== null && j.minYears !== j.maxYears) return `${j.minYears}-${j.maxYears} years`;
   if (j.minYears !== null) return j.minYears === 0 ? "No experience required" : `${j.minYears}+ years`;
@@ -62,9 +63,9 @@ function jobRow(job: JobRecord, recommended: Set<string>): string {
   const badges: string[] = [];
   if (timeSensitive(job)) badges.push(pill(job.applyKind === "form" ? "APPLY BY FORM" : "CLOSES SOON", "#fee2e2", "#991b1b"));
   if (recommended.has(job.id)) badges.push(pill("RECOMMENDED", "#dcfce7", "#166534"));
-  if (job.experienceBand === "coop") badges.push(pill("CO-OP", "#fef3c7", "#92400e"));
+  if (isCloudSecurity(job)) badges.push(pill("CLOUD SECURITY", "#ccfbf1", "#115e59"));
   if (job.experienceBand === "internship") badges.push(pill("INTERNSHIP", "#fef3c7", "#92400e"));
-  for (const f of job.focus.slice(0, 3)) badges.push(pill(f, "#f1f5f9", "#334155"));
+  for (const f of job.focus.filter((x) => x !== "Cloud Security").slice(0, 3)) badges.push(pill(f, "#f1f5f9", "#334155"));
 
   const elsewhere = [...new Set([...job.alsoOn.map((a) => a.label), ...(job.listedOn ?? [])])];
   const also = elsewhere.length ? ` &middot; also on ${esc(elsewhere.join(", "))}` : "";
@@ -88,13 +89,13 @@ export function renderDigest(input: DigestInput): { subject: string; html: strin
   const recommended = input.recommended ?? new Set<string>();
   const ordered = digestOrder(jobs, recommended);
   const urgent = ordered.filter(timeSensitive).length;
-  const student = ordered.filter((j) => j.experienceBand === "coop" || j.experienceBand === "internship").length;
+  const cloudSecurity = ordered.filter(isCloudSecurity).length;
 
   const range = `${windowStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} - ${windowEnd.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
   const subject =
     jobs.length === 0
       ? "Saudi Job Alert - no new cyber / cloud roles"
-      : `Saudi Job Alert - ${jobs.length} new cyber / cloud role${jobs.length === 1 ? "" : "s"}${urgent ? `, ${urgent} time-sensitive` : ""}${student ? `, ${student} co-op / intern` : ""}`;
+      : `Saudi Job Alert - ${jobs.length} new cyber / cloud role${jobs.length === 1 ? "" : "s"}${urgent ? `, ${urgent} time-sensitive` : ""}${cloudSecurity ? `, ${cloudSecurity} cloud security` : ""}`;
 
   const statCell = (value: number | string, label: string, accent = INK) => `
     <td style="padding:0 6px;" width="33%">
@@ -120,7 +121,7 @@ export function renderDigest(input: DigestInput): { subject: string; html: strin
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
         ${statCell(jobs.length, "new roles")}
         ${statCell(urgent, "time-sensitive", urgent ? "#991b1b" : INK)}
-        ${statCell(student, "co-op / intern", student ? BRAND : INK)}
+        ${statCell(cloudSecurity, "cloud security", cloudSecurity ? BRAND : INK)}
       </tr></table>
     </td></tr>
     ${

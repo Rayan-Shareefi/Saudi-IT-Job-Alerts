@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { envStr } from "../src/lib/env";
 import { supabaseAdmin } from "../src/lib/db";
+import { whyClosed } from "../src/lib/meter";
 import { PROFILE_DIR } from "../src/lib/adapters/linkedin-posts";
 import { jurorPrompt } from "../src/lib/judge/prompt";
 import { parseAnswer } from "../src/lib/judge/verify";
@@ -50,8 +51,8 @@ async function main(): Promise<void> {
   // Database
   console.log("\nDatabase:");
   try {
-    const { count, error } = await supabaseAdmin().from("jobs").select("id", { count: "exact", head: true }).eq("review_state", "show");
-    if (error) throw new Error(error.message);
+    const { count, error } = await supabaseAdmin().from("jobs").select("id", { count: "exact" }).eq("review_state", "show").limit(1);
+    if (error) throw new Error(whyClosed() ?? error.message);
     ok(`Supabase reachable - ${count} verified job(s) on the board`);
   } catch (err) {
     warn(`Supabase not reachable: ${err instanceof Error ? err.message : err}`);

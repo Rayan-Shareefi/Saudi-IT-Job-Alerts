@@ -1,4 +1,5 @@
 import { reserve } from "../budget";
+import { coopTitle } from "../coop";
 import { fetchAllRows, supabaseAdmin } from "../db";
 import { envInt, envStr } from "../env";
 import { getText, htmlToText, sleep, toIso } from "../http";
@@ -12,7 +13,7 @@ import type { RawJob, SourceDefinition } from "../types";
  *
  * Measured 2026-10-21: four large channels post daily - @ewdifh (1.26M
  * subscribers), @cd4cd (798K), @jobzaty (228K), @fu1sa (106K). They are
- * announcement feeds: "<employer> announces jobs / co-op / Tamheer in several
+ * announcement feeds: "<employer> announces jobs / training / Tamheer in several
  * fields", a picture, and a link to an article on the channel's own site,
  * which carries the full text and the official apply link. So a pass, per
  * channel:
@@ -198,11 +199,11 @@ export function articleRecord(html: string): Article | null {
   if (!p) return null;
   const org = p.hiringOrganization as { name?: string } | undefined;
   const loc = [p.jobLocation].flat()[0] as { address?: { addressLocality?: string; addressRegion?: string } } | undefined;
-  // The official apply link: the first link leaving the site that is not social media.
+  // The official apply link: the first link leaving the site that is not social media or a photo's credit.
   const host = html.match(/<link rel="canonical" href="https?:\/\/(?:www\.)?([^/"]+)/)?.[1] ?? "";
   const apply = [...html.matchAll(/href="(https?:\/\/[^"]+)"/g)]
     .map((m) => m[1].replace(/&amp;/g, "&"))
-    .find((u) => !(host && u.includes(host)) && !/facebook|twitter|x\.com|t\.me|whatsapp|wa\.me|instagram|snapchat|tiktok|youtube|google|apple\.com|linkedin\.com\/company|telegram|jobzaty|wdeftksa|ewdifh/i.test(u));
+    .find((u) => !(host && u.includes(host)) && !/facebook|twitter|x\.com|t\.me|whatsapp|wa\.me|instagram|snapchat|tiktok|youtube|google|apple\.com|linkedin\.com\/company|telegram|wikimedia|wikipedia|creativecommons|jobzaty|wdeftksa|ewdifh/i.test(u));
   return {
     title: typeof p.title === "string" ? htmlToText(p.title) : undefined,
     text: htmlToText(String(p.description ?? "")),
@@ -246,7 +247,7 @@ export const telegram = async (source: SourceDefinition): Promise<RawJob[]> => {
           .range(from, to),
       "stored Telegram posts",
     );
-    for (const r of await withTexts(rows as unknown as Array<TextRef & Record<string, unknown>>)) {
+    for (const r of await withTexts(rows.filter((x) => !coopTitle(String(x.title))) as unknown as Array<TextRef & Record<string, unknown>>)) {
       stored.set(String(r.external_id), {
         sourceId: source.id,
         externalId: String(r.external_id),
@@ -325,7 +326,7 @@ export const telegram = async (source: SourceDefinition): Promise<RawJob[]> => {
 
           const body = [text, article?.text ? `[From the article ${link}]\n${article.text}` : ""].filter(Boolean).join("\n\n");
           const title = article?.title || headline(text);
-          if (!title) continue;
+          if (!title || coopTitle(title)) continue;
           kept++;
           out.set(externalId, {
             sourceId: source.id,

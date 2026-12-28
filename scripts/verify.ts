@@ -21,8 +21,13 @@ import {
   supabaseAdmin,
   supabasePublic,
 } from "../src/lib/db";
+import { downloadCopy, unlockCopy } from "../src/lib/board-copy";
 import { judgePosting } from "../src/lib/plausible";
+import { coopTitle } from "../src/lib/coop";
 import { detectExperience } from "../src/lib/experience";
+import { dayName, downloads } from "../src/lib/meter";
+import { judgeScope, textQualityOf } from "../src/lib/scope";
+import { withTexts } from "../src/lib/text-cache";
 import { effectivePostedAt } from "../src/lib/types";
 
 let failures = 0;
@@ -111,7 +116,6 @@ async function main(): Promise<void> {
     "verify scan",
   );
   console.log(`  (scanned ${everyRow.length} active rows)`);
-  const all = await queryJobs({ city: "all", limit: 1000 });
   const CONFIRMED_ELSEWHERE = [
     "jeddah", "dammam", "khobar", "dhahran", "jubail", "yanbu", "mecca",
     "medina", "tabuk", "neom", "qassim", "abha", "hail", "najran", "jazan",
@@ -134,8 +138,10 @@ async function main(): Promise<void> {
   /* ---------------------------------------------------------------- */
   console.log("\nAge filter agrees with the displayed timestamp\n");
 
+  const within = new Map<number, number>();
   for (const hours of [12, 24, 72, 168]) {
-    const { jobs } = await queryJobs({ city: "all", postedWithinHours: hours, limit: 1000 });
+    const { jobs, total } = await queryJobs({ city: "all", postedWithinHours: hours, limit: 1000 });
+    within.set(hours, total);
     // Every row the filter admitted must display a timestamp inside the window.
     // A tolerance of one minute absorbs the clock moving between the query and
     // this assertion; anything larger is a real disagreement.
@@ -149,11 +155,10 @@ async function main(): Promise<void> {
   }
 
   // And the windows must nest: 12h can never return more than 24h.
-  const w12 = await queryJobs({ city: "all", postedWithinHours: 12, limit: 1000 });
-  const w24 = await queryJobs({ city: "all", postedWithinHours: 24, limit: 1000 });
   const wAll = await queryJobs({ city: "all", limit: 1000 });
-  check("12h ⊆ 24h ⊆ all time", w12.total <= w24.total && w24.total <= wAll.total,
-    `(${w12.total} ≤ ${w24.total} ≤ ${wAll.total})`);
+  const [w12, w24, w72] = [12, 24, 72].map((h) => within.get(h) ?? 0);
+  check("12h ⊆ 24h ⊆ all time", w12 <= w24 && w24 <= wAll.total,
+    `(${w12} ≤ ${w24} ≤ ${wAll.total})`);
 
   // A future date is not a posting date, and it satisfies every `>= cutoff`
   // test - which is how an Oracle event listing dated three weeks out ended up
@@ -175,18 +180,21 @@ async function main(): Promise<void> {
   // cookies, because the repeated-block extractor read the cookie-consent table
   // as a vacancy list. The gate now runs at ingest; this makes sure nothing has
   // slipped past it since.
-  const titled = await fetchAllRows<{ title: string; company: string; description_text: string | null }>(
-    (from, to) =>
-      db
-        .from("jobs")
-        .select("title, company, description_text")
-        .eq("is_active", true)
-        .is("removed_at", null)
-        // Since 2026-10-13 non-jobs are kept and hidden (reversibly) rather
-        // than deleted; what must not exist is one that is NOT hidden.
-        .or("review_state.neq.hidden,hidden_reason.neq.not_a_job")
-        .range(from, to),
-    "posting scan",
+  const titled = await withTexts(
+    await fetchAllRows<{ id: string; text_hash: string | null; title: string; company: string; review_state: string; experience_band: string }>(
+      (from, to) =>
+        db
+          .from("jobs")
+          .select("id, text_hash, title, company, review_state, experience_band")
+          .eq("is_active", true)
+          .is("removed_at", null)
+          // Since 2026-10-13 non-jobs are kept and hidden (reversibly) rather
+          // than deleted; what must not exist is one that is NOT hidden.
+          .or("review_state.neq.hidden,hidden_reason.neq.not_a_job")
+          .order("id")
+          .range(from, to),
+      "posting scan",
+    ),
   );
   const notJobs = titled.filter((r) => !judgePosting(r.title, r.description_text).ok);
   check(
@@ -197,6 +205,10 @@ async function main(): Promise<void> {
       : `(${titled.length} titles checked)`,
   );
 
+  // The owner has a co-op and wants no more of them (2026-12-27). Postings
+  // marked as co-op are left out of every tab; none may slip by unmarked.
+  const coops = titled.filter((r) => r.review_state !== "hidden" && r.experience_band !== "coop" && coopTitle(r.title));
+  check("no co-op is on the board", coops.length === 0, coops.slice(0, 3).map((r) => `"${r.title}"`).join(", "));
 
   /* ---------------------------------------------------------------- */
   console.log("\nFreshness badge\n");
@@ -206,7 +218,7 @@ async function main(): Promise<void> {
   );
   check(
     "every badged row is also returned by the 3-day filter",
-    fresh.length <= (await queryJobs({ city: "all", postedWithinHours: 72, limit: 1000 })).total,
+    fresh.length <= w72,
     `(${fresh.length} badged)`,
   );
 
@@ -260,9 +272,8 @@ async function main(): Promise<void> {
    * variant of the same failure too.
    */
   const scraped = wAll.jobs.filter((j) => j.sourceKind === "career-page");
-  const cardOnly = scraped.filter(
-    (j) => (j.descriptionText ?? "").length < (j.title ?? "").length + 60,
-  );
+  const textOf = new Map(titled.map((r) => [r.id, r.description_text ?? ""]));
+  const cardOnly = scraped.filter((j) => (textOf.get(j.id) ?? "").length < (j.title ?? "").length + 60);
   check(
     "scraped postings carry more than their listing card",
     scraped.length === 0 || cardOnly.length / scraped.length < 0.5,
@@ -305,13 +316,8 @@ async function main(): Promise<void> {
   const aggCompanies = [...new Set(aggRows.map((r) => r.company))];
   const emptyNames: string[] = [];
   for (const name of aggCompanies) {
-    const page = await queryJobs({
-      city: "all",
-      limit: 1000,
-      sort: "newest",
-      company: name,
-    });
-    if (page.jobs.length === 0) emptyNames.push(name);
+    const page = await queryJobs({ city: "all", limit: 1, company: name });
+    if (page.total === 0) emptyNames.push(name);
   }
   check(
     "every aggregator employer's page returns its roles",
@@ -348,21 +354,24 @@ async function verifiedBoardChecks(): Promise<void> {
   console.log("\nVerified board\n");
   const db = supabaseAdmin();
   type Row = {
-    id: string; title: string; url: string; description_text: string | null; source_kind: string;
+    id: string; title: string; company: string; department: string | null; url: string; text_hash: string | null; source_kind: string;
     min_years: number | null; experience_source: string | null; experience_evidence: string | null;
     scope_evidence: string[] | null; posted_at: string | null; last_refreshed_at: string | null;
     first_seen_at: string; closes_at: string | null; duplicate_of: string | null; human_override: string | null;
   };
-  const shown = await fetchAllRows<Row>(
-    (from, to) =>
-      db
-        .from("jobs")
-        .select("id,title,url,description_text,source_kind,min_years,experience_source,experience_evidence,scope_evidence,posted_at,last_refreshed_at,first_seen_at,closes_at,duplicate_of,human_override")
-        .eq("is_active", true)
-        .is("removed_at", null)
-        .eq("review_state", "show")
-        .range(from, to),
-    "shown rows",
+  const shown = await withTexts(
+    await fetchAllRows<Row>(
+      (from, to) =>
+        db
+          .from("jobs")
+          .select("id,title,company,department,url,text_hash,source_kind,min_years,experience_source,experience_evidence,scope_evidence,posted_at,last_refreshed_at,first_seen_at,closes_at,duplicate_of,human_override")
+          .eq("is_active", true)
+          .is("removed_at", null)
+          .eq("review_state", "show")
+          .order("id")
+          .range(from, to),
+      "shown rows",
+    ),
   );
   const { loose } = await import("../src/lib/judge/verify");
   const now = Date.now();
@@ -380,6 +389,13 @@ async function verifiedBoardChecks(): Promise<void> {
     `(${fivePlus.length} found${fivePlus.length ? `: ${fivePlus.slice(0, 3).map((r) => `"${r.title}"`).join(", ")}` : ""})`);
   const bad = shown.filter((r) => !judgePosting(r.title, r.description_text, r.url).ok);
   check("no cookie, button or profile text among verified jobs", bad.length === 0, bad.slice(0, 3).map((r) => `"${r.title}"`).join(", "));
+  // "Security" means cyber security, never guarding (the owner, 2026-12-27).
+  const guards = shown.filter((r) => {
+    if (r.human_override === "show") return false;
+    const s = judgeScope(r.title, r.department, r.description_text, textQualityOf(r.description_text, r.source_kind), r.company);
+    return s.verdict === "out" && s.absolute;
+  });
+  check("no security-guard job among verified jobs", guards.length === 0, guards.slice(0, 3).map((r) => `"${r.title}"`).join(", "));
   // A copy is hidden behind its primary; if the primary went away the copy
   // must not stay hidden, or the vacancy vanishes from the board.
   const copies = shown.filter((r) => r.duplicate_of !== null);
@@ -425,6 +441,13 @@ async function verifiedBoardChecks(): Promise<void> {
   const month = new Date().toISOString().slice(0, 7);
   const { data: js } = await db.from("api_usage").select("requests").eq("provider", "jsearch").eq("period", month).maybeSingle();
   check("JSearch use this month is within the app's budget", Number(js?.requests ?? 0) <= Number(process.env.BUDGET_JSEARCH_MONTH || 150), `(${js?.requests ?? 0} used)`);
+  const d = await downloads();
+  check("this month's downloads from Supabase leave room for searches", d.room === "free" || d.room === "tight",
+    `(${d.usedMb} of ${d.capMb} MB since ${dayName(d.from)}${d.room === "tight" ? ", ahead of the month: searches run less often" : ""})`);
+  const file = await downloadCopy().catch(() => null);
+  const copy = file && unlockCopy(file);
+  check("the board's copy for when the database is closed is readable and from the last day", Boolean(copy && now - Date.parse(copy.at) < 86_400_000),
+    copy ? `(from ${copy.at.slice(0, 16)}, ${Math.round((file?.length ?? 0) / 1000)} KB)` : file ? "(made with another SUPABASE_SERVICE_ROLE_KEY than the one here)" : "(GitHub has not published one)");
   const day = new Date().toISOString().slice(0, 10);
   const { data: alerts } = await db.from("api_usage").select("requests").eq("provider", "resend-alert").eq("period", day).maybeSingle();
   check("alert emails today are within the free-plan cap", Number(alerts?.requests ?? 0) <= 20, `(${alerts?.requests ?? 0} sent)`);

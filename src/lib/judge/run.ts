@@ -187,7 +187,7 @@ export async function judgeOne(
   ctx: { stats: JuryStats; spent: Set<string>; examples: Example[]; force?: boolean },
 ): Promise<Vote[]> {
   const input = inputOf(row);
-  const rules: ScopeResult = judgeScope(row.title, row.department, row.description_text, (row.text_quality ?? "none") as never);
+  const rules: ScopeResult = judgeScope(row.title, row.department, row.description_text, (row.text_quality ?? "none") as never, row.company);
   const stored = [...existing];
   let votes = votesFor(row, stored);
 

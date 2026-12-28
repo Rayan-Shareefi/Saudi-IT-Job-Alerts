@@ -1,5 +1,5 @@
 /**
- * Send the instant email for new time-sensitive jobs and co-op watch hits.
+ * Send the instant email for new time-sensitive jobs.
  *
  *   npm run alerts
  *
@@ -10,10 +10,8 @@
  */
 import "./load-env";
 import { sendTimeSensitiveAlerts } from "../src/lib/alerts";
+import { endRun } from "./end-run";
 
 sendTimeSensitiveAlerts()
   .then((n) => console.log(n ? `alerted ${n} item(s)` : "nothing time-sensitive to alert"))
-  .catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
+  .catch(endRun);

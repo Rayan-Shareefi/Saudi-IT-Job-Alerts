@@ -22,7 +22,6 @@ const BADGES: Array<{ id: string; label: string; tone: Tone; hint: string }> = [
   { id: "time-sensitive", label: "Time-sensitive", tone: "danger", hint: "Applies through a form (Google Forms etc.) or closes within 7 days" },
   { id: "recommended", label: "Recommended", tone: "success", hint: "Matches your CV" },
   { id: "top-company", label: "Recommended Company", tone: "accent", hint: "A big name, or a company whose main work is technical (SITE, Elm, stc, Aramco, SDAIA, NCA, Microsoft...)" },
-  { id: "coop", label: "Co-op", tone: "warn", hint: "Cooperative training (تدريب تعاوني)" },
   { id: "internship", label: "Internship", tone: "warn", hint: "Internship or trainee programme" },
   { id: "entry", label: "No experience", tone: "info", hint: "Entry level / fresh graduates, quoted from the posting" },
   { id: "y12", label: "1-2 yrs", tone: "info", hint: "States 1-2 years" },
@@ -34,7 +33,8 @@ const BADGES: Array<{ id: string; label: string; tone: Tone; hint: string }> = [
   { id: "applied", label: "Applied", tone: "success", hint: "You pressed Apply" },
   { id: "viewed", label: "Viewed", tone: "neutral", hint: "Opened in this browser" },
 ];
-const FOCUS = ["SOC", "DFIR", "Threat Intel", "GRC", "IAM", "AppSec", "Pentest", "OT Security", "Network Security", "Cloud Security", "Cloud"];
+/** Cloud Security first: the job the owner is after (2026-12-27). */
+const FOCUS = ["Cloud Security", "Cloud", "SOC", "DFIR", "Threat Intel", "GRC", "IAM", "AppSec", "Pentest", "OT Security", "Network Security"];
 
 type Tone = "neutral" | "accent" | "info" | "warn" | "success" | "danger";
 const TONES: Record<Tone, { background: string; color: string }> = {
@@ -92,7 +92,6 @@ function badgesOf(j: BoardJob, viewed: boolean): Set<string> {
   if (j.recommended) b.add("recommended");
   if (j.doubleCheck) b.add("double-check");
   if (j.recommendedCompany) b.add("top-company");
-  if (j.experienceBand === "coop") b.add("coop");
   if (j.experienceBand === "internship") b.add("internship");
   if (j.experienceBand === "0") b.add("entry");
   // By the range the posting states, not its band: Deloitte's "2-8 years" sat
@@ -139,6 +138,7 @@ function dateOnly(iso: string | null): string {
 }
 
 function experienceLine(j: BoardJob): string {
+  // Only in Saved, which keeps what was saved before co-ops were dropped.
   if (j.experienceBand === "coop") return "Co-op training";
   if (j.experienceBand === "internship") return "Internship / trainee";
   if (j.minYears !== null && j.maxYears !== null && j.minYears !== j.maxYears) return `${j.minYears}-${j.maxYears} years`;
@@ -231,7 +231,7 @@ interface Detail {
   text_fetched_at: string | null;
 }
 
-function DetailView({ job, onClose, onApply }: { job: BoardJob; onClose: () => void; onApply: () => void }) {
+function DetailView({ job, readOnly, onClose, onApply }: { job: BoardJob; readOnly: boolean; onClose: () => void; onApply: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -325,7 +325,9 @@ function DetailView({ job, onClose, onApply }: { job: BoardJob; onClose: () => v
           )}
 
           {failed ? (
-            <p style={{ color: "var(--ink-3)" }}>Could not load the posting text. Open the posting to read it.</p>
+            <p style={{ color: "var(--ink-3)" }}>
+              {readOnly ? "The posting's full text is not in this copy." : "Could not load the posting text."} Open the posting to read it.
+            </p>
           ) : !detail ? (
             <p style={{ color: "var(--ink-3)" }}>Loading the posting…</p>
           ) : paragraphs(detail.description_text ?? "").length ? (
@@ -364,6 +366,7 @@ function Card({
   job,
   badges,
   tab,
+  readOnly,
   busy,
   onOpen,
   onApply,
@@ -373,6 +376,7 @@ function Card({
   job: BoardJob;
   badges: Set<string>;
   tab: string;
+  readOnly: boolean;
   busy: boolean;
   onOpen: () => void;
   onApply: () => void;
@@ -396,14 +400,13 @@ function Card({
         )}
         {badges.has("recommended") && <Badge tone="success" title={job.matchNote ?? undefined}>Recommended</Badge>}
         {badges.has("top-company") && <Badge tone="accent" title="A big name, or a company whose main work is technical">Recommended Company</Badge>}
-        {badges.has("coop") && <Badge tone="warn">Co-op</Badge>}
         {badges.has("internship") && <Badge tone="warn">Internship</Badge>}
         {badges.has("entry") && <Badge tone="info">No experience</Badge>}
         {yearsText(job) && <Badge tone="info" title="As the posting states it">{yearsText(job)}</Badge>}
         {badges.has("new") && <Badge tone="accent">New</Badge>}
         {badges.has("old") && <Badge>Old</Badge>}
         {job.focus.map((f) => (
-          <Badge key={f} tone="neutral">{f}</Badge>
+          <Badge key={f} tone={f === "Cloud Security" ? "success" : "neutral"}>{f}</Badge>
         ))}
         {badges.has("applied") ? <Badge tone="success">Applied</Badge> : badges.has("saved") && <Badge tone="accent">Saved</Badge>}
         {!job.isActive && <Badge tone="danger">No longer listed</Badge>}
@@ -436,7 +439,7 @@ function Card({
       )}
       {job.doubleCheck && (
         <p className="mt-1.5 text-[11.5px]" style={{ color: "var(--warn-ink)" }}>
-          Double-check: the weekly re-read says it {job.doubleCheck}. Keep or Hide settles it.
+          Double-check: the weekly re-read says it {job.doubleCheck}.{!readOnly && " Keep or Hide settles it."}
         </p>
       )}
 
@@ -447,46 +450,50 @@ function Card({
         <button type="button" onClick={onOpen} className="px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--surface-2)", color: "var(--ink-2)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}>
           Details
         </button>
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={busy}
-          aria-pressed={Boolean(job.saved)}
-          className="px-3 py-1.5 text-[12.5px] font-semibold"
-          style={{ background: "var(--surface-2)", color: job.saved ? "var(--accent-ink)" : "var(--ink-2)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}
-        >
-          {tab === "saved" ? "Remove from saved" : job.saved ? "★ Saved" : "☆ Save"}
-        </button>
-        {decisionTab ? (
+        {!readOnly && (
           <>
-            <button type="button" disabled={busy} onClick={() => onDecide("show")} className="px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--success-soft)", color: "var(--success-ink)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}>
-              Keep
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={busy}
+              aria-pressed={Boolean(job.saved)}
+              className="px-3 py-1.5 text-[12.5px] font-semibold"
+              style={{ background: "var(--surface-2)", color: job.saved ? "var(--accent-ink)" : "var(--ink-2)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}
+            >
+              {tab === "saved" ? "Remove from saved" : job.saved ? "★ Saved" : "☆ Save"}
             </button>
-            {tab !== "hidden" && (
-              <button type="button" disabled={busy} onClick={() => onDecide("hide")} className="px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--danger-soft)", color: "var(--danger-ink)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}>
-                Hide
-              </button>
-            )}
-            {job.humanOverride && (
-              <button type="button" disabled={busy} onClick={() => onDecide("clear")} className="px-2 py-1.5 text-[12px]" style={{ background: "none", color: "var(--ink-3)", border: "none", cursor: "pointer" }}>
-                Undo my decision
-              </button>
-            )}
-          </>
-        ) : (
-          tab !== "saved" && (
-            <>
-              {/* A doubted job: Keep says the weekly check was wrong, for good. */}
-              {job.doubleCheck && (
-                <button type="button" disabled={busy} onClick={() => onDecide("show")} className="ml-auto px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--success-soft)", color: "var(--success-ink)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }} title="It belongs here - the check was wrong">
+            {decisionTab ? (
+              <>
+                <button type="button" disabled={busy} onClick={() => onDecide("show")} className="px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--success-soft)", color: "var(--success-ink)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}>
                   Keep
                 </button>
-              )}
-              <button type="button" disabled={busy} onClick={() => onDecide("hide")} className={`${job.doubleCheck ? "" : "ml-auto "}px-2 py-1.5 text-[12px]`} style={{ background: "none", color: "var(--ink-3)", border: "none", cursor: "pointer" }} title="Not a fit - hide it (restorable from the Hidden tab)">
-                Hide
-              </button>
-            </>
-          )
+                {tab !== "hidden" && (
+                  <button type="button" disabled={busy} onClick={() => onDecide("hide")} className="px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--danger-soft)", color: "var(--danger-ink)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }}>
+                    Hide
+                  </button>
+                )}
+                {job.humanOverride && (
+                  <button type="button" disabled={busy} onClick={() => onDecide("clear")} className="px-2 py-1.5 text-[12px]" style={{ background: "none", color: "var(--ink-3)", border: "none", cursor: "pointer" }}>
+                    Undo my decision
+                  </button>
+                )}
+              </>
+            ) : (
+              tab !== "saved" && (
+                <>
+                  {/* A doubted job: Keep says the weekly check was wrong, for good. */}
+                  {job.doubleCheck && (
+                    <button type="button" disabled={busy} onClick={() => onDecide("show")} className="ml-auto px-3 py-1.5 text-[12.5px] font-semibold" style={{ background: "var(--success-soft)", color: "var(--success-ink)", border: "none", borderRadius: "var(--radius-sm)", cursor: "pointer" }} title="It belongs here - the check was wrong">
+                      Keep
+                    </button>
+                  )}
+                  <button type="button" disabled={busy} onClick={() => onDecide("hide")} className={`${job.doubleCheck ? "" : "ml-auto "}px-2 py-1.5 text-[12px]`} style={{ background: "none", color: "var(--ink-3)", border: "none", cursor: "pointer" }} title="Not a fit - hide it (restorable from the Hidden tab)">
+                    Hide
+                  </button>
+                </>
+              )
+            )}
+          </>
         )}
       </div>
     </article>
@@ -499,7 +506,8 @@ function Card({
 
 const PAGE = 30;
 
-export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string }) {
+/** `readOnly`: a copy, shown while the database is closed. Nothing can be saved then, so what would save is not there. */
+export function Board({ jobs: initial, tab, readOnly = false }: { jobs: BoardJob[]; tab: string; readOnly?: boolean }) {
   const router = useRouter();
   const [jobs, setJobs] = useState(initial);
   useEffect(() => setJobs(initial), [initial]);
@@ -513,7 +521,10 @@ export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string })
 
   useEffect(() => {
     try {
-      setPicks(JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}") as Record<string, Pick>);
+      const saved = JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}") as Record<string, Pick>;
+      // The co-op badge is gone (2026-12-27); a pick of it would empty the list.
+      delete saved.coop;
+      setPicks(saved);
     } catch {
       /* no stored filter */
     }
@@ -553,9 +564,9 @@ export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string })
       const score = (b: Set<string>) => included.filter((i) => b.has(i)).length;
       rows = [...rows].sort((a, b) => score(b.badges) - score(a.badges) || byPostTime(a.job, b.job));
     } else {
-      // Default: time-sensitive, then recommended, then co-op, then
+      // Default: time-sensitive, then cloud security, then recommended, then
       // internship, then everything else - each group newest posting first.
-      const rank = (b: Set<string>) => (b.has("time-sensitive") ? 0 : b.has("recommended") ? 1 : b.has("coop") ? 2 : b.has("internship") ? 3 : 4);
+      const rank = (b: Set<string>) => (b.has("time-sensitive") ? 0 : b.has("focus:Cloud Security") ? 1 : b.has("recommended") ? 2 : b.has("internship") ? 3 : 4);
       rows = [...rows].sort((a, b) => rank(a.badges) - rank(b.badges) || byPostTime(a.job, b.job));
     }
     return rows;
@@ -584,6 +595,7 @@ export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string })
     if (!link) return setMessage("This posting has no web link to open.");
     window.open(link, "_blank", "noopener,noreferrer");
     markViewed(job.id);
+    if (readOnly) return;
     setBusy(job.id);
     const r = await post("/api/saved", { jobId: job.id, action: "applied" }, "saving jobs you apply to");
     setBusy(null);
@@ -669,7 +681,7 @@ export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string })
         <p className="mt-2 text-[11.5px]" style={{ color: "var(--ink-3)" }}>
           {included.length > 0
             ? `Showing jobs with ${included.length === 1 ? "this badge" : "any of these badges"}, most matches first, then newest posting.`
-            : "Order: time-sensitive → recommended → co-op → internship → the rest; inside each, newest posting first (jobs whose site gives no date last). Click a badge to bring it forward; click again to hide jobs that have it."}
+            : "Order: time-sensitive → cloud security → recommended → internship → the rest; inside each, newest posting first (jobs whose site gives no date last). Click a badge to bring it forward; click again to hide jobs that have it."}
         </p>
       </div>
 
@@ -697,6 +709,7 @@ export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string })
               job={job}
               badges={badges}
               tab={tab}
+              readOnly={readOnly}
               busy={busy === job.id}
               onOpen={() => {
                 markViewed(job.id);
@@ -718,7 +731,7 @@ export function Board({ jobs: initial, tab }: { jobs: BoardJob[]; tab: string })
         </div>
       )}
 
-      {open && <DetailView job={open} onClose={() => setOpen(null)} onApply={() => void apply(open)} />}
+      {open && <DetailView job={open} readOnly={readOnly} onClose={() => setOpen(null)} onApply={() => void apply(open)} />}
     </div>
   );
 }

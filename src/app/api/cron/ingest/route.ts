@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cronAuthorised } from "@/lib/auth";
 import { runIngest } from "@/lib/ingest";
+import { downloadsPause } from "@/lib/meter";
 import { enabledSources } from "@/lib/sources/registry";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,9 @@ export async function GET(request: Request) {
   if (!cronAuthorised(request)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+
+  const pause = await downloadsPause();
+  if (pause) return NextResponse.json({ ok: false, error: pause }, { status: 503 });
 
   const limit = Math.min(Number(url.searchParams.get("limit") ?? 40), 80);
   const kind = url.searchParams.get("kind");

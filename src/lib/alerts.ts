@@ -10,8 +10,8 @@ import { envStr } from "./env";
  *  - Time-sensitive vacancies: an application form (Google Forms and the
  *    like - one-off intakes that close without notice) or a deadline within
  *    7 days.
- *  - Co-op watch hits: a company opened a new co-op page or intake.
- *  - System alerts: LinkedIn needs a manual sign-in, the laptop went quiet.
+ *  - System alerts: LinkedIn needs a manual sign-in, a free model was replaced,
+ *    searches are paused until the free downloads begin again.
  *
  * Free-quota maths (Resend free: 100/day, 3,000/month, pauses rather than
  * bills at the limit): alerts are batched into at most one email per worker
@@ -42,12 +42,14 @@ async function send(subject: string, html: string, text: string): Promise<boolea
   return true;
 }
 
-/** "LinkedIn needs you" and similar. At most 2 a day, and never the same message twice in a day. */
-export async function sendSystemAlert(key: string, subject: string, body: string): Promise<boolean> {
+/** "LinkedIn needs you" and similar. At most 2 a day, and never the same message twice in a day - or since `since`, a date. */
+export async function sendSystemAlert(key: string, subject: string, body: string, since = new Date().toISOString().slice(0, 10)): Promise<boolean> {
+  // GitHub's nightly and JSearch runs have no email key: leave the day's allowance to a machine that can send.
+  if (!recipient()) return false;
   const db = supabaseAdmin();
-  const today = new Date().toISOString().slice(0, 10);
-  const { data } = await db.from("audit_log").select("id").eq("action", `system-alert:${key}`).gte("at", `${today}T00:00:00Z`).limit(1);
-  if ((data ?? []).length > 0) return false;
+  const { data, error } = await db.from("audit_log").select("id").eq("action", `system-alert:${key}`).gte("at", `${since}T00:00:00Z`).limit(1);
+  // Not known whether it was sent before: better none than the same one every two hours.
+  if (error || data.length > 0) return false;
   if (!(await reserve("resend-system"))) return false;
   const ok = await send(`Saudi Job Alert: ${subject}`, `<p style="font-family:sans-serif;font-size:14px">${esc(body)}</p>`, body);
   if (ok) await db.from("audit_log").insert({ actor: "system", action: `system-alert:${key}`, detail: { subject } });
@@ -101,14 +103,13 @@ export async function sendTimeSensitiveAlerts(): Promise<number> {
         .is("removed_at", null)
         .is("duplicate_of", null)
         .eq("review_state", "show")
+        .neq("experience_band", "coop")
         .is("alerted_at", null)
         .or(`apply_kind.eq.form,closes_at.lte.${soon}`)
         .range(from, to),
     "alert rows",
   );
-  const signals = await db.from("coop_signals").select("id,company,kind,url,detail").is("alerted_at", null).limit(50);
-  const coop = signals.data ?? [];
-  if (rows.length === 0 && coop.length === 0) return 0;
+  if (rows.length === 0) return 0;
   if (!(await reserve("resend-alert"))) return 0;
 
   const app = envStr("APP_URL");
@@ -116,25 +117,14 @@ export async function sendTimeSensitiveAlerts(): Promise<number> {
     const why = r.apply_kind === "form" ? "applies through a form - often a short intake" : `closes ${r.closes_at?.slice(0, 10)}`;
     return { html: `<li style="margin:0 0 10px"><a href="${esc(r.apply_url ?? r.url)}"><b>${esc(r.title)}</b></a> - ${esc(r.company)}<br><span style="color:#64748b">${esc(why)}</span></li>`, text: `- ${r.title} (${r.company}): ${why}\n  ${r.apply_url ?? r.url}` };
   };
-  const coopLine = (s: { company: string; kind: string; url: string; detail: string | null }) => ({
-    html: `<li style="margin:0 0 10px"><b>${esc(s.company)}</b>: ${esc(s.detail ?? s.kind)}<br><a href="${esc(s.url)}">${esc(s.url)}</a></li>`,
-    text: `- ${s.company}: ${s.detail ?? s.kind}\n  ${s.url}`,
-  });
   const jobs = rows.map(jobLine);
-  const hits = coop.map(coopLine);
-  const subject =
-    rows.length > 0
-      ? `Time-sensitive: ${rows.length} job${rows.length === 1 ? "" : "s"} to apply for soon${hits.length ? ` + ${hits.length} co-op update(s)` : ""}`
-      : `Co-op update: ${hits.length} new intake page(s)`;
+  const subject = `Time-sensitive: ${rows.length} job${rows.length === 1 ? "" : "s"} to apply for soon`;
   const html = `<div style="font-family:sans-serif;font-size:14px;color:#0f172a;max-width:600px">
-${rows.length ? `<h2 style="font-size:16px">Apply soon</h2><ul style="padding-left:18px">${jobs.map((j) => j.html).join("")}</ul>` : ""}
-${hits.length ? `<h2 style="font-size:16px">Co-op watch</h2><ul style="padding-left:18px">${hits.map((h) => h.html).join("")}</ul>` : ""}
+<h2 style="font-size:16px">Apply soon</h2><ul style="padding-left:18px">${jobs.map((j) => j.html).join("")}</ul>
 ${app ? `<p><a href="${esc(app)}">Open the board</a></p>` : ""}</div>`;
-  const text = [rows.length ? `Apply soon:\n${jobs.map((j) => j.text).join("\n")}` : "", hits.length ? `Co-op watch:\n${hits.map((h) => h.text).join("\n")}` : ""].filter(Boolean).join("\n\n");
+  const text = `Apply soon:\n${jobs.map((j) => j.text).join("\n")}`;
 
   if (!(await send(subject, html, text))) return 0;
-  const now = new Date().toISOString();
-  if (rows.length) await db.from("jobs").update({ alerted_at: now }).in("id", rows.map((r) => r.id));
-  if (coop.length) await db.from("coop_signals").update({ alerted_at: now }).in("id", coop.map((c) => c.id));
-  return rows.length + coop.length;
+  await db.from("jobs").update({ alerted_at: new Date().toISOString() }).in("id", rows.map((r) => r.id));
+  return rows.length;
 }

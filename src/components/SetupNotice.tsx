@@ -1,4 +1,4 @@
-import { databaseClosed, SUPABASE_BILLING } from "@/lib/db";
+import { databaseClosed, SUPABASE_BILLING } from "@/lib/meter";
 import { sourceStats } from "@/lib/sources/registry";
 
 /**
@@ -112,17 +112,39 @@ export function SetupNotice({ error }: { error?: string }) {
   );
 }
 
+function PausedBadge() {
+  return (
+    <span className="inline-block rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide" style={{ background: "var(--warn-soft)", color: "var(--warn-ink)" }}>
+      Paused
+    </span>
+  );
+}
+
+/** Above the board's copy while the database is closed (board-copy.ts). */
+export function CopyNotice({ reason, at, note }: { reason: string; at: string; note?: string }) {
+  const when = new Date(at).toLocaleString("en-GB", { timeZone: "Asia/Riyadh", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="surface mb-4 p-4 text-[13px] leading-relaxed" style={{ borderRadius: "var(--radius-lg)", color: "var(--ink-2)" }}>
+      <PausedBadge />
+      <h1 className="mt-2 text-[16px] font-bold" style={{ color: "var(--ink)" }}>
+        New searches are paused. These are the jobs as of {when}.
+      </h1>
+      <p className="mt-1">{databaseClosed(reason) ?? reason}</p>
+      <details className="mt-1">
+        <summary style={{ cursor: "pointer" }}>What works until then</summary>
+        <p className="mt-1">Apply and Details work. Save, Keep and Hide come back with the database.</p>
+        {note && <p className="mt-1">{note}</p>}
+      </details>
+    </div>
+  );
+}
+
 /** Setup is not the problem here, and nothing needs doing: only waiting, or paying. */
 function ClosedNotice({ reason }: { reason: string }) {
   return (
     <div className="mx-auto max-w-2xl py-6">
       <div className="surface p-6 sm:p-8" style={{ borderRadius: "var(--radius-lg)" }}>
-        <span
-          className="inline-block rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide"
-          style={{ background: "var(--warn-soft)", color: "var(--warn-ink)" }}
-        >
-          Paused
-        </span>
+        <PausedBadge />
         <h1 className="mt-3 text-xl font-bold sm:text-2xl" style={{ color: "var(--ink)" }}>
           The job board is paused for now
         </h1>

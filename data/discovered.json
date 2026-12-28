@@ -70,7 +70,7 @@
       "company": "ACWA Power",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career23.sapsf.com/career?site=&company=acwapowerc&lang=en%5FUS&login_ns=register&career_ns=home&navBarLevel=MY_PROFILE",
+      "handle": "https://careers.acwapower.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -80,7 +80,7 @@
       "company": "Alfanar",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career5.successfactors.eu//career?company=AlFanarP&site=&lang=en_GB&requestParams=&navBarLevel=MY_PROFILE",
+      "handle": "https://jobs.alfanar.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -90,7 +90,7 @@
       "company": "Tahakom",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career23.sapsf.com/career?company=sauditechn&site=&lang=en_US&login_ns=login&loginFlowRequired=true",
+      "handle": "https://careers.tahakom.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -101,17 +101,6 @@
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://careers.tahakom.com/content/Learning-and-Development/?locale=ar_SA",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt2-tahakom",
-      "label": "Tahakom (board 3)",
-      "company": "Tahakom",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.tahakom.com/lp/Cooperative%20Training%20ar/9064f865bd729606/?locale=ar_SA",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -143,7 +132,7 @@
       "company": "Geidea",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career23.sapsf.com/career?site=&company=geidea&lang=en%5FUS&login_ns=register&career_ns=home&navBarLevel=MY_PROFILE",
+      "handle": "https://careers.geidea.net/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -201,17 +190,6 @@
       "enabled": true
     },
     {
-      "id": "alt3-almarai",
-      "label": "Almarai (board 4)",
-      "company": "Almarai",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.almarai.com/en/careers/cooperative-training",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "workday-accenture",
       "label": "Accenture",
       "company": "Accenture",
@@ -259,7 +237,7 @@
       "company": "Atos",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career5.successfactors.eu/careers?company=Atos",
+      "handle": "https://jobs.atos.net/search/",
       "region": "global",
       "enabled": true
     },
@@ -517,17 +495,6 @@
       "adapter": "oraclecloud",
       "handle": "edel.fa.us2.oraclecloud.com|CX_2001|CX_2001",
       "region": "global",
-      "enabled": true
-    },
-    {
-      "id": "alt1-fortinet",
-      "label": "Fortinet (board 2)",
-      "company": "Fortinet",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.fortinet.com/customers/coop",
-      "region": "global",
-      "needsBrowser": true,
       "enabled": true
     },
     {
@@ -978,7 +945,7 @@
       "company": "Halliburton",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career4.successfactors.com/career?site=&company=HALprod&lang=en%5FUS&login_ns=register&career_ns=home&navBarLevel=MY_PROFILE",
+      "handle": "https://jobs.halliburton.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -1041,7 +1008,7 @@
       "company": "Alstom",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career5.successfactors.eu/career?career_company=ALSTOM&lang=en_GB&company=ALSTOM&site=&loginFlowRequired=true&_s.crb=SAdl8MdvanZIR7dE5GJnxJiRj3M%3d",
+      "handle": "https://jobsearch.alstom.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -1126,7 +1093,7 @@
       "company": "Saudi Aramco Shell Refinery",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career23.sapsf.com/career?company=sasrefP&site=&lang=en_US&requestParams=&login_ns=register&jobPipeline=Direct&clientId=jobs2web&navBarLevel=MY%5fPROFILE&_s.crb=EcgeFebBlIFzLoawsp8HM25K634KYbSTyqw2Bo%2bvwTQ%3d",
+      "handle": "https://careers.sasref.com.sa/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -1940,7 +1907,7 @@
       "company": "Sipchem",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career23.sapsf.com/career?company=C0002480584P&site=",
+      "handle": "https://career.sipchem.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -2303,7 +2270,7 @@
       "company": "Dynatrace",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career41.sapsf.com/careers?company=dynatracel&loginFlowRequired=true",
+      "handle": "https://apply.careers.dynatrace.com/search/",
       "region": "global",
       "enabled": true
     },
@@ -2561,17 +2528,6 @@
       "enabled": false
     },
     {
-      "id": "alt1-petro-rabigh",
-      "label": "Petro Rabigh (board 2)",
-      "company": "Petro Rabigh",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.petrorabigh.com/pages/university-college-co-op-program",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "browser-advanced-petrochemical",
       "label": "Advanced Petrochemical",
       "company": "Advanced Petrochemical",
@@ -2660,34 +2616,12 @@
       "enabled": true
     },
     {
-      "id": "alt1-stc",
-      "label": "stc (board 2)",
-      "company": "stc",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.stc.com.sa/go/Cooperative-Training/7736023/",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "alt2-stc",
       "label": "stc (board 3)",
       "company": "stc",
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://careers.stc.com.sa/go/Early-Career/7735923/",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt3-stc",
-      "label": "stc (board 4)",
-      "company": "stc",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.stc.com.sa/content/COOP/?locale=en_US",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -2765,17 +2699,6 @@
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://sa.zain.com/about/join-zain/",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt2-zain-ksa",
-      "label": "Zain KSA (board 3)",
-      "company": "Zain KSA",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://sa.zain.com/about/co-op-program/",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -3320,34 +3243,12 @@
       "enabled": true
     },
     {
-      "id": "alt1-ministry-of-communications-and-it",
-      "label": "Ministry of Communications and IT (board 2)",
-      "company": "Ministry of Communications and IT",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.mcit.gov.sa/ar/saudi-arabia/jobs/%D8%A7%D9%84%D8%AA%D8%AF%D8%B1%D9%8A%D8%A8-%D8%A7%D9%84%D8%AA%D8%B9%D8%A7%D9%88%D9%86%D9%8A-1100084333/",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "browser-zatca",
       "label": "ZATCA",
       "company": "ZATCA",
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://careers.zatca.gov.sa/?locale=ar_SA",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt1-zatca",
-      "label": "ZATCA (board 2)",
-      "company": "ZATCA",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.zatca.gov.sa/content/Coop-and-Training-Programs-Arabic/?locale=ar_SA",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -3738,6 +3639,16 @@
       "enabled": true
     },
     {
+      "id": "alt4-pwc-middle-east",
+      "label": "PwC Middle East (jobs in Riyadh)",
+      "company": "PwC Middle East",
+      "kind": "ats",
+      "adapter": "successfactors",
+      "handle": "https://careers.pwc.com/search/?q=&locationsearch=Riyadh",
+      "region": "global",
+      "enabled": true
+    },
+    {
       "id": "browser-ey",
       "label": "EY",
       "company": "EY",
@@ -3746,6 +3657,16 @@
       "handle": "https://www.ey.com/en_sa/careers",
       "region": "global",
       "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "alt1-ey",
+      "label": "EY (jobs in Riyadh)",
+      "company": "EY",
+      "kind": "ats",
+      "adapter": "successfactors",
+      "handle": "https://careers.ey.com/ey/search/?q=&locationsearch=Riyadh",
+      "region": "global",
       "enabled": true
     },
     {
@@ -7985,7 +7906,7 @@
       "company": "SAP",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career5.successfactors.eu/career?career_company=SAP&lang=en_US&company=SAP&site=&loginFlowRequired=true&_s.crb=FPX8lbWGt3yk6uxsmGyYBKLyRl2Q6jqtQoTRBxl4aco%3d",
+      "handle": "https://careers.sap.com/search/",
       "region": "global",
       "enabled": true
     },
@@ -7995,7 +7916,7 @@
       "company": "Riyadh Airports",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career23.sapsf.com/careers?company=riyadhairp",
+      "handle": "https://jobs.riyadhairports.com/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -8035,7 +7956,7 @@
       "company": "SAP Saudi Arabia",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career5.successfactors.eu/career?career_company=SAP&lang=en_US&company=SAP&site=&loginFlowRequired=true&_s.crb=FPX8lbWGt3yk6uxsmGyYBKLyRl2Q6jqtQoTRBxl4aco%3d",
+      "handle": "https://careers.sap.com/search/",
       "region": "global",
       "enabled": true
     },

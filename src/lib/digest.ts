@@ -62,6 +62,22 @@ async function recordRun(row: {
   return error ? `could not record digest run: ${error.message}` : null;
 }
 
+/**
+ * How many days back a digest looks: to the last one that went out, three at
+ * least (the schedule) and fourteen at most. None goes out while the database
+ * is closed (meter.ts), and with a fixed three days the jobs found just before
+ * that would be in no digest at all.
+ */
+export function daysSince(lastEnd: string | null | undefined, now = Date.now()): number {
+  const days = (now - Date.parse(lastEnd ?? "")) / 86_400_000;
+  return Math.min(Math.max(days || 0, 3), 14);
+}
+
+export async function daysToCover(): Promise<number> {
+  const { data } = await supabaseAdmin().from("digest_runs").select("window_end").eq("ok", true).order("window_end", { ascending: false }).limit(1);
+  return daysSince(data?.[0]?.window_end);
+}
+
 export async function sendDigest(opts: {
   days: number;
   appUrl?: string;

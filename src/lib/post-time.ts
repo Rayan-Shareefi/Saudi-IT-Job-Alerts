@@ -3,8 +3,8 @@
  *
  * Shared by the board (Board.tsx) and the digest email (email.ts) so the two
  * always agree. The user's rule (2026-10-20): inside the default order
- * (time-sensitive, recommended, co-op, internship, the rest), "always use
- * time of post"; a job whose site gives no date cannot pass a dated one.
+ * (time-sensitive, cloud security, recommended, internship, the rest), "always
+ * use time of post"; a job whose site gives no date cannot pass a dated one.
  */
 
 export interface Dated {

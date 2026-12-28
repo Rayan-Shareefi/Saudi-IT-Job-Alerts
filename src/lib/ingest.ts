@@ -6,6 +6,7 @@ import { isTechnologyRole } from "./relevance";
 import { deactivateMissing, recordSourceHealth, retireEnded, upsertJobs, existingExternalIds } from "./db";
 import { storedTexts } from "./text-cache";
 import { mapLimit } from "./http";
+import { whyClosed } from "./meter";
 import type { EnrichedJob, IngestResult, RawJob, SourceDefinition } from "./types";
 
 /* -------------------------------------------------------------------------- */
@@ -560,7 +561,10 @@ export async function runIngest(
   // Browser sources are serialised separately by the caller; everything else is
   // network-bound and safe to fan out.
   const batchStarted = Date.now();
+  // A database that closes part-way: what is read from then on cannot be saved, so nothing more is.
+  const closed = () => (opts.dryRun ? null : whyClosed());
   await mapLimit(sources, opts.concurrency ?? 6, async (source) => {
+    if (closed()) return;
     if (opts.deadlineAt && Date.now() >= opts.deadlineAt) {
       // Not run, so not reported as run: no health row, no deactivation. The
       // stale-first order puts it at the front of the next pass.
@@ -601,6 +605,8 @@ export async function runIngest(
       await recordSourceHealth(source, result).catch(() => {});
     }
   });
+  const reason = closed();
+  if (reason) throw new Error(reason);
 
   return {
     results,

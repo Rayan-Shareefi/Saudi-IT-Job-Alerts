@@ -1,3 +1,5 @@
+import { coopPage } from "../coop";
+
 /**
  * Whether a link off a careers page is a *second job board* for the employer.
  *
@@ -22,7 +24,7 @@
  * Word-bounded so "intern" cannot match inside "international".
  */
 const SECONDARY_HINT =
-  /\b(graduates?|students?|interns?|internships?|co-?ops?|trainees?|traineeships?|campus|early careers?|apprentices?|apprenticeships?|vacancies|vacancy|opportunities|opportunity|careers?|jobs?|openings?|recruitment)\b|تدريب|طلاب|خريج|وظائف/i;
+  /\b(graduates?|students?|interns?|internships?|trainees?|traineeships?|campus|early careers?|apprentices?|apprenticeships?|vacancies|vacancy|opportunities|opportunity|careers?|jobs?|openings?|recruitment)\b|تدريب|طلاب|خريج|وظائف/i;
 
 /**
  * Hint words that only count as a board when the link is not a single posting.
@@ -52,16 +54,17 @@ const ATS_HOST =
 /**
  * Hiring language strong enough to override a section marker.
  *
- * Zain publishes their co-op programme at `/about/co-op-program/`. Rejecting
- * everything under `/about/` threw that away - and a co-op portal is precisely
- * what a final-year student is looking for, so the cost of that mistake is
+ * Employers publish graduate and internship programmes under `/about/`.
+ * Rejecting everything there threw those away, and the cost of that mistake is
  * higher than the cost of the odd stray page.
  */
 const STRONG_HIRING =
-  /\b(co-?op|cooperative|graduates?|internships?|trainees?|traineeships?|apprentices?(hips?)?|careers?|jobs?|vacanc\w*|recruit\w*|join-?us|join-[a-z]+|hiring|tamheer)\b|تدريب|وظائف/i;
+  /\b(graduates?|internships?|trainees?|traineeships?|apprentices?(hips?)?|careers?|jobs?|vacanc\w*|recruit\w*|join-?us|join-[a-z]+|hiring|tamheer)\b|تدريب|وظائف/i;
 
 export function looksLikeSecondaryBoard(url: string, text = ""): boolean {
   if (!/^https?:/i.test(url)) return false;
+  // Co-op pages are not wanted, on any host (coop.ts).
+  if (coopPage(url, text)) return false;
   // Social and third-party boards are not the employer's own second board.
   if (/linkedin|facebook|twitter|x\.com|instagram|youtube|glassdoor|indeed|bayt\.com/i.test(url)) {
     return false;

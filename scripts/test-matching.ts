@@ -78,14 +78,14 @@ const CASES: Case[] = [
     because: "same role, and this CV clears the bar",
   },
   {
-    name: "Co-op Trainee vs student",
+    name: "Security intern vs student",
     job: {
-      title: "Co-op Trainee — Information Security",
+      title: "Information Security Intern",
       descriptionText:
         "Support the SOC team with SIEM monitoring in Splunk, incident response and vulnerability assessment. No prior experience required.",
       tracks: ["security"],
       primaryTrack: "security",
-      experienceBand: "coop",
+      experienceBand: "internship",
       minYears: null,
     },
     cv: STUDENT_CV,

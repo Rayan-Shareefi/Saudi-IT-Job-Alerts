@@ -7,7 +7,7 @@ import type { Worker } from "tesseract.js";
  * this machine, English and Arabic, free.
  *
  * For LinkedIn hiring posts that are a picture and two sentences: the
- * announcement ("Co-op program", "تدريب تعاوني", the roles, the deadline) is
+ * announcement ("Graduate program", "وظائف شاغرة", the roles, the deadline) is
  * often only in the picture. Plain OCR, not a model: what it returns is what
  * is printed in the image, so the jury's quotes from it are still checked
  * against real text. The language data (~15 MB) downloads once, into

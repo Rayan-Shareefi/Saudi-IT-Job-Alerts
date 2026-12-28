@@ -25,7 +25,9 @@ import "./load-env";
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from "node:fs";
 import { COMPANIES, isGlobalEmployer, type CompanySeed } from "../src/lib/sources/companies";
 import { acceptedUrlOverrides, isConfigured } from "../src/lib/db";
-import { getText, mapLimit, request } from "../src/lib/http";
+import { careerSiteSearch } from "../src/lib/adapters/enterprise";
+import { mapLimit, request } from "../src/lib/http";
+import { coopPage } from "../src/lib/coop";
 import type { SourceDefinition } from "../src/lib/types";
 
 /* -------------------------------------------------------------------------- */
@@ -97,7 +99,7 @@ const SIGNATURES: Signature[] = [
   },
 ];
 
-export function matchSignatures(html: string, seed: CompanySeed): SourceDefinition[] {
+export function matchSignatures(html: string, seed: CompanySeed, pageUrl?: string): SourceDefinition[] {
   const out: SourceDefinition[] = [];
   const seen = new Set<string>();
 
@@ -114,13 +116,16 @@ export function matchSignatures(html: string, seed: CompanySeed): SourceDefiniti
     // One source per adapter: the first (most specific) pattern wins.
     if (out.some((s) => s.adapter === sig.adapter)) continue;
 
+    // Often the page is the public career site itself: then its own search page
+    // is the board, not the login portal it links to (enterprise.ts).
+    const site = sig.adapter === "successfactors" && pageUrl ? careerSiteSearch(html, pageUrl) : null;
     out.push({
       id: `${sig.adapter}-${slugId(seed.name)}`,
       label: seed.name,
       company: seed.name,
       kind: "ats",
       adapter: sig.adapter,
-      handle: built.handle,
+      handle: site ?? built.handle,
       region: regionOf(seed),
       enabled: true,
     });
@@ -352,7 +357,7 @@ async function browserSniff(
 
     const haystack = `${finalUrl}\n${hrefs.join("\n")}\n${html}`;
     return {
-      sources: matchSignatures(haystack, seed),
+      sources: matchSignatures(haystack, seed, finalUrl),
       hasJsonLd: /"@type"\s*:\s*"JobPosting"/.test(html),
       finalUrl,
     };
@@ -503,10 +508,13 @@ function careersUrlKey(raw: string): string {
   await mapLimit(deduped, 8, async (seed) => {
     let html = "";
     let usedUrl = "";
+    let landedOn = "";
     for (const url of variants(seed)) {
       try {
-        html = await getText(url, { timeoutMs: 18_000, retries: 1 });
+        const res = await request(url, { timeoutMs: 18_000, retries: 1 });
+        html = await res.text();
         usedUrl = url;
+        landedOn = res.url || url;
         if (html.length > 500) break;
       } catch {
         /* try the next variant */
@@ -514,7 +522,7 @@ function careersUrlKey(raw: string): string {
     }
     if (html) pageCache.set(seed.name, { html, url: usedUrl });
 
-    const found = html ? matchSignatures(html, seed) : [];
+    const found = html ? matchSignatures(html, seed, landedOn) : [];
     if (found.length > 0) {
       results.set(seed.name, {
         company: seed.name,
@@ -635,21 +643,40 @@ function careersUrlKey(raw: string): string {
    * own browser source so those vacancies are polled too, rather than the first
    * board found standing in for all of them.
    */
+  const previous = existsSync("data/discovered.json")
+    ? ((JSON.parse(readFileSync("data/discovered.json", "utf8")) as { sources?: SourceDefinition[] }).sources ?? [])
+    : [];
+  /*
+   * A board keeps the id it had. Numbered by its place in altUrls alone, taking
+   * one address out of the list renamed the ones after it, and every posting on
+   * them would have come back as new.
+   */
+  const before = new Map(previous.filter((p) => /^alt\d/.test(p.id)).map((p) => [p.handle, p]));
+  const taken = new Set(previous.map((p) => p.id));
   let altCount = 0;
   for (const seed of deduped) {
     for (const [i, url] of (seed.altUrls ?? []).entries()) {
       const entry = results.get(seed.name);
       if (!entry) continue;
       if (entry.found.some((f) => f.handle === url)) continue;
+      // Co-op pages are not read, wherever the address came from (coop.ts).
+      if (coopPage(url)) continue;
+      const known = before.get(url);
+      let n = i + 1;
+      while (!known && taken.has(`alt${n}-${slugId(seed.name)}`)) n++;
+      const id = known?.id ?? `alt${n}-${slugId(seed.name)}`;
+      taken.add(id);
+      // A SuccessFactors job search (PwC, EY) is plain HTML: no browser needed.
+      const plain = /\/search\/\?(?:[^#]*&)?locationsearch=/i.test(url);
       entry.found.push({
-        id: `alt${i + 1}-${slugId(seed.name)}`,
-        label: `${seed.name} (board ${i + 2})`,
+        id,
+        label: known?.label ?? `${seed.name} (board ${n + 1})`,
         company: seed.name,
-        kind: "career-page",
-        adapter: "browser",
+        kind: plain ? "ats" : "career-page",
+        adapter: plain ? "successfactors" : "browser",
         handle: url,
         region: regionOf(seed),
-        needsBrowser: true,
+        ...(plain ? {} : { needsBrowser: true }),
         enabled: true,
       });
       altCount++;
@@ -673,13 +700,10 @@ function careersUrlKey(raw: string): string {
    * missed on one pass is not gone: it stays while its employer is listed,
    * and if it really broke, Failing sources and the repair checker deal with it.
    */
-  const previous = existsSync("data/discovered.json")
-    ? ((JSON.parse(readFileSync("data/discovered.json", "utf8")) as { sources?: SourceDefinition[] }).sources ?? [])
-    : [];
   const listed = new Set(COMPANIES.map((c) => c.name));
   const foundIds = new Set(sources.map((s) => s.id));
   const foundBoards = new Set(sources.map((s) => `${s.adapter}|${s.handle}`));
-  const kept = previous.filter((p) => !foundIds.has(p.id) && listed.has(p.company ?? p.label) && !foundBoards.has(`${p.adapter}|${p.handle}`));
+  const kept = previous.filter((p) => !foundIds.has(p.id) && listed.has(p.company ?? p.label) && !foundBoards.has(`${p.adapter}|${p.handle}`) && !coopPage(p.handle));
   sources.push(...kept);
   if (kept.length > 0) console.log(`kept ${kept.length} board(s) from the previous discovery that this pass did not find again`);
 

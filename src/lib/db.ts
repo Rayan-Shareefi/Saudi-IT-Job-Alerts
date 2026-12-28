@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { meteredFetch } from "./meter";
 import type { EnrichedJob, IngestResult, JobRecord, SourceDefinition } from "./types";
 
 /**
@@ -11,6 +12,9 @@ export const AGGREGATOR_KINDS = ["jsearch", "jooble", "careerjet", "aggregator",
 /* -------------------------------------------------------------------------- */
 /* clients                                                                     */
 /* -------------------------------------------------------------------------- */
+
+/** Every request is counted against the month's free downloads (meter.ts). */
+const OPTIONS = { auth: { persistSession: false }, global: { fetch: meteredFetch } };
 
 let adminClient: SupabaseClient | null = null;
 let publicClient: SupabaseClient | null = null;
@@ -25,7 +29,7 @@ export function supabaseAdmin(): SupabaseClient {
       "Supabase is not configured: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
     );
   }
-  adminClient = createClient(url, key, { auth: { persistSession: false } });
+  adminClient = createClient(url, key, OPTIONS);
   return adminClient;
 }
 
@@ -49,7 +53,7 @@ export function supabasePublic(): SupabaseClient {
       "Supabase is not configured: set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY",
     );
   }
-  publicClient = createClient(url, key, { auth: { persistSession: false } });
+  publicClient = createClient(url, key, OPTIONS);
   return publicClient;
 }
 
@@ -57,35 +61,6 @@ export function isConfigured(): boolean {
   return Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   );
-}
-
-/** Where the owner sees when the billing period ends. */
-export const SUPABASE_BILLING = "https://supabase.com/dashboard/org/_/billing";
-
-/**
- * Supabase closes a free project that is over a monthly limit: every request
- * answers 402 "Service for this project is restricted due to the following
- * violations: exceed_egress_quota". That in plain words, or null when an error
- * is any other error.
- */
-export function databaseClosed(error: string | null | undefined): string | null {
-  const m = /service for this project is restricted(?:.*?violations?:\s*([\w ,]+))?/i.exec(error ?? "");
-  if (!m) return null;
-  if (/egress/i.test(m[1] ?? "")) {
-    return "Supabase has closed the database: this month's free downloads (5 GB) are used up. Nothing is lost, and it opens again by itself when the next billing period starts.";
-  }
-  return `Supabase has closed the database because of a limit on the project (${m[1]?.trim() || "no reason given"}).`;
-}
-
-/**
- * One tiny read before a long run starts. A closed database was only noticed
- * at the end, after the run had read 170 sites for nothing (2026-12-26). Any
- * other error is left to the code that meets it, as before.
- */
-export async function assertDatabaseOpen(): Promise<void> {
-  const { error } = await supabaseAdmin().from("source_health").select("source_id").limit(1);
-  const closed = databaseClosed(error?.message);
-  if (closed) throw new Error(`${closed} The date: ${SUPABASE_BILLING}`);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -137,6 +112,13 @@ function toRow(job: EnrichedJob): JobRow {
     apply_kind: job.applyKind,
   };
 }
+
+/** Every column fromRow reads except the text, which is most of a row's size. */
+const WITHOUT_TEXT: string =
+  "id,source_id,source_label,source_kind,external_id,title,company,location_text,url,posted_at,closes_at,department,employment_type," +
+  "fingerprint,tracks,primary_track,experience_band,min_years,max_years,city,is_riyadh,first_seen_at,last_seen_at,is_active,removed_at," +
+  "publisher,listed_on,apply_url,company_key,text_quality,text_hash,text_fetched_at,experience_source,experience_evidence,apply_kind," +
+  "review_state,hidden_reason,decided_by,decision_note,human_override,scope,focus,scope_evidence,duplicate_of,also_on,last_refreshed_at";
 
 export function fromRow(row: JobRow): JobRecord {
   return {
@@ -210,12 +192,10 @@ export async function upsertJobs(jobs: EnrichedJob[]): Promise<number> {
   const CHUNK = 500;
   for (let i = 0; i < rows.length; i += CHUNK) {
     const chunk = rows.slice(i, i + CHUNK);
-    const { data, error } = await db
-      .from("jobs")
-      .upsert(chunk, { onConflict: "source_id,external_id", ignoreDuplicates: false })
-      .select("id");
+    // Only the count comes back; the ids of every posting did, on every pass.
+    const { count, error } = await db.from("jobs").upsert(chunk, { onConflict: "source_id,external_id", ignoreDuplicates: false, count: "exact" });
     if (error) throw new Error(`upsert failed: ${error.message}`);
-    written += data?.length ?? 0;
+    written += count ?? chunk.length;
   }
   return written;
 }
@@ -488,12 +468,12 @@ export async function removedJobs(limit = 100): Promise<JobRecord[]> {
   const db = supabasePublic();
   const { data, error } = await db
     .from("jobs")
-    .select("*")
+    .select(WITHOUT_TEXT)
     .not("removed_at", "is", null)
     .order("removed_at", { ascending: false })
     .limit(limit);
   if (error) throw new Error(`removed query failed: ${error.message}`);
-  return (data ?? []).map(fromRow);
+  return ((data ?? []) as unknown as JobRow[]).map(fromRow);
 }
 
 export async function markNotified(jobIds: string[]): Promise<void> {
@@ -572,6 +552,8 @@ export interface JobQuery {
   limit?: number;
   offset?: number;
   sort?: "newest" | "posted" | "company";
+  /** With the full descriptions. Off unless asked for: they are nine tenths of the download. */
+  texts?: boolean;
 }
 
 export async function queryJobs(
@@ -589,11 +571,12 @@ export async function queryJobs(
 
   let query = db
     .from("jobs")
-    .select("*", { count: "exact" })
+    .select(q.texts ? `${WITHOUT_TEXT},description_text` : WITHOUT_TEXT, { count: "exact" })
     .eq("is_active", true)
     .is("removed_at", null)
-    // Verified vacancies only, one row per vacancy (state.ts, dedupe.ts).
+    // Verified vacancies only, no co-ops, one row per vacancy (state.ts, dedupe.ts).
     .eq("review_state", "show")
+    .neq("experience_band", "coop")
     .is("duplicate_of", null)
     /*
      * Past its stated deadline, so not applicable any more.
@@ -693,7 +676,7 @@ export async function queryJobs(
   const { data, error, count } = await query.range(offset, offset + limit - 1);
   if (error) throw new Error(`query failed: ${error.message}`);
 
-  return { jobs: (data ?? []).map(fromRow), total: count ?? 0 };
+  return { jobs: ((data ?? []) as unknown as JobRow[]).map(fromRow), total: count ?? 0 };
 }
 
 /**
@@ -701,8 +684,8 @@ export async function queryJobs(
  *
  * Scoped to the source kind *and* the active city, so a chip's number always
  * matches what clicking it returns. Without the city scope a student sees
- * "Co-op training 8", clicks it under the default Riyadh filter, and gets
- * nothing - because those eight co-ops are in Dammam.
+ * "Internship 8", clicks it under the default Riyadh filter, and gets
+ * nothing - because those eight internships are in Dammam.
  *
  * The city breakdown itself stays unscoped, since that is what the city
  * dropdown offers you to switch to.
@@ -991,8 +974,9 @@ export async function jobsForDigest(sinceIso: string, limit = 120): Promise<JobR
     .eq("is_active", true)
     .is("removed_at", null)
     .is("notified_at", null)
-    // Only what the board shows: verified, in scope, one row per vacancy.
+    // Only what the board shows: verified, in scope, no co-ops, one row per vacancy.
     .eq("review_state", "show")
+    .neq("experience_band", "coop")
     .is("duplicate_of", null)
     .gte("first_seen_at", sinceIso)
     .order("first_seen_at", { ascending: false })

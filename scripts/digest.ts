@@ -5,7 +5,7 @@
  *   npx tsx scripts/digest.ts --preview   # write data/cache-digest-preview.html, send nothing
  *   npx tsx scripts/digest.ts --days 14   # widen the window
  *
- * The window defaults to 3 days to match the schedule it runs on.
+ * The window goes back to the last digest, 3 days at least (the schedule).
  *
  * Runs from GitHub Actions on a schedule; safe to run by hand any time.
  */
@@ -13,9 +13,10 @@ import "./load-env";
 import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { renderDigest } from "../src/lib/email";
 import { jobsForDigest } from "../src/lib/db";
-import { resolveSender, sendDigest } from "../src/lib/digest";
+import { daysToCover, resolveSender, sendDigest } from "../src/lib/digest";
 import { envFirst, envStr } from "../src/lib/env";
 import type { JobRecord } from "../src/lib/types";
+import { endRun } from "./end-run";
 
 const has = (n: string) => process.argv.includes(`--${n}`);
 function arg(n: string): string | undefined {
@@ -38,29 +39,31 @@ function sampleJobs(): JobRecord[] {
     isActive: true,
     locationText: "Riyadh, Saudi Arabia",
     firstSeenAt: new Date().toISOString(),
+    focus: [] as string[],
+    alsoOn: [],
   };
   return [
-    { ...base, id: "1", title: "Cloud Security Engineer", company: "Elm", url: "https://example.com/1", city: "riyadh", isRiyadh: true, tracks: ["security", "cloud"], primaryTrack: "security", experienceBand: "3-5", sourceKind: "ats", sourceLabel: "Elm", postedAt: null, fingerprint: "a" },
+    { ...base, focus: ["Cloud Security"], id: "1", title: "Cloud Security Engineer", company: "Elm", url: "https://example.com/1", city: "riyadh", isRiyadh: true, tracks: ["security", "cloud"], primaryTrack: "security", experienceBand: "3-5", sourceKind: "ats", sourceLabel: "Elm", postedAt: null, fingerprint: "a" },
     { ...base, id: "2", title: "SOC Analyst (Tier 1)", company: "sirar by stc", url: "https://example.com/2", city: "riyadh", isRiyadh: true, tracks: ["security"], primaryTrack: "security", experienceBand: "1-2", sourceKind: "ats", sourceLabel: "sirar by stc", postedAt: null, fingerprint: "b" },
     { ...base, id: "3", title: "DevOps Engineer", company: "Tamara", url: "https://example.com/3", city: "riyadh", isRiyadh: true, tracks: ["infra", "cloud"], primaryTrack: "infra", experienceBand: "3-5", sourceKind: "ats", sourceLabel: "Tamara", postedAt: null, fingerprint: "c" },
     { ...base, id: "4", title: "IT Risk & Compliance Officer", company: "Alinma Bank", url: "https://example.com/4", city: "riyadh", isRiyadh: true, tracks: ["grc"], primaryTrack: "grc", experienceBand: "6-9", sourceKind: "job-board", sourceLabel: "Bayt", postedAt: null, fingerprint: "d" },
     { ...base, id: "5", title: "Data Engineer", company: "SDAIA", url: "https://example.com/5", city: "riyadh", isRiyadh: true, tracks: ["data-ai"], primaryTrack: "data-ai", experienceBand: "unknown", sourceKind: "career-page", sourceLabel: "SDAIA", postedAt: null, fingerprint: "e" },
-    { ...base, id: "6", title: "Cooperative Training - Cybersecurity", company: "Saudi Aramco", url: "https://example.com/6", city: "riyadh", isRiyadh: true, tracks: ["security"], primaryTrack: "security", experienceBand: "coop", sourceKind: "ats", sourceLabel: "Saudi Aramco", postedAt: null, fingerprint: "f" },
+    { ...base, focus: ["Cloud Security"], id: "6", title: "Cloud Security Analyst (AWS)", company: "Saudi Aramco", url: "https://example.com/6", city: "riyadh", isRiyadh: true, tracks: ["security", "cloud"], primaryTrack: "security", experienceBand: "0", sourceKind: "ats", sourceLabel: "Saudi Aramco", postedAt: null, fingerprint: "f" },
     { ...base, id: "7", title: "Summer Internship - Cloud Infrastructure", company: "Elm", url: "https://example.com/7", city: "riyadh", isRiyadh: true, tracks: ["cloud", "infra"], primaryTrack: "cloud", experienceBand: "internship", sourceKind: "ats", sourceLabel: "Elm", postedAt: null, fingerprint: "g" },
     { ...base, id: "8", title: "IT Support Specialist", company: "Almarai", url: "https://example.com/8", city: "riyadh", isRiyadh: true, tracks: ["it-support"], primaryTrack: "it-support", experienceBand: "1-2", sourceKind: "jsearch", sourceLabel: "JSearch - Riyadh", postedAt: null, fingerprint: "h" },
-  ] as JobRecord[];
+  ] as unknown as JobRecord[];
 }
 
 async function main(): Promise<void> {
   const preview = has("preview");
-  const days = Number(arg("days") ?? 3);
+  // The digest only ever uses the service-role client; requiring the anon key
+  // as well (isConfigured) made a missing, unused secret fail the whole run.
+  const configured = Boolean(envStr("NEXT_PUBLIC_SUPABASE_URL") && envStr("SUPABASE_SERVICE_ROLE_KEY"));
+  const days = Number(arg("days") ?? (configured ? await daysToCover() : 3));
   const windowEnd = new Date();
   const windowStart = new Date(Date.now() - days * 86_400_000);
 
   let jobs: JobRecord[] = [];
-  // The digest only ever uses the service-role client; requiring the anon key
-  // as well (isConfigured) made a missing, unused secret fail the whole run.
-  const configured = Boolean(envStr("NEXT_PUBLIC_SUPABASE_URL") && envStr("SUPABASE_SERVICE_ROLE_KEY"));
 
   if (configured) {
     jobs = await jobsForDigest(windowStart.toISOString());
@@ -100,7 +103,4 @@ async function main(): Promise<void> {
   );
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(endRun);
