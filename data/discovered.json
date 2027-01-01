@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T21:01:46.082Z",
+  "generatedAt": "2027-01-01T11:13:36.992Z",
   "companies": 483,
   "sources": [
     {
@@ -80,7 +80,7 @@
       "company": "Alfanar",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://jobs.alfanar.com/search/",
+      "handle": "https://jobs.alfanar.com/alfanar/search/",
       "region": "ksa",
       "enabled": true
     },
@@ -114,16 +114,6 @@
       "handle": "https://careers.tahakom.com/go/Fresh-Graduates/7763523/",
       "region": "ksa",
       "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "greenhouse-hala",
-      "label": "Hala",
-      "company": "Hala",
-      "kind": "ats",
-      "adapter": "greenhouse",
-      "handle": "hala",
-      "region": "ksa",
       "enabled": true
     },
     {
@@ -232,12 +222,44 @@
       "enabled": true
     },
     {
+      "id": "workday-kearney",
+      "label": "Kearney",
+      "company": "Kearney",
+      "kind": "ats",
+      "adapter": "workday",
+      "handle": "kearney.wd504.myworkdayjobs.com/external",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "alt1-kearney",
+      "label": "Kearney (board 2)",
+      "company": "Kearney",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.kearney.com/careers/opportunities",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "alt2-kearney",
+      "label": "Kearney (board 3)",
+      "company": "Kearney",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.kearney.com/careers/interviewing",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
       "id": "successfactors-atos",
       "label": "Atos",
       "company": "Atos",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://jobs.atos.net/search/",
+      "handle": "https://career5.successfactors.eu/careers?company=Atos",
       "region": "global",
       "enabled": true
     },
@@ -274,8 +296,8 @@
       "enabled": true
     },
     {
-      "id": "alt1-hewlett-packard-enterprise",
-      "label": "Hewlett Packard Enterprise (board 2)",
+      "id": "alt1-juniper-networks",
+      "label": "Juniper Networks (board 2)",
       "company": "Hewlett Packard Enterprise",
       "kind": "career-page",
       "adapter": "browser",
@@ -285,8 +307,8 @@
       "enabled": true
     },
     {
-      "id": "alt2-hewlett-packard-enterprise",
-      "label": "Hewlett Packard Enterprise (board 3)",
+      "id": "alt2-juniper-networks",
+      "label": "Juniper Networks (board 3)",
       "company": "Hewlett Packard Enterprise",
       "kind": "career-page",
       "adapter": "browser",
@@ -314,16 +336,6 @@
       "handle": "https://jobs.ericsson.com/careers/join?domain=ericsson.com",
       "region": "global",
       "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "taleo-schneider-electric",
-      "label": "Schneider Electric",
-      "company": "Schneider Electric",
-      "kind": "ats",
-      "adapter": "taleo",
-      "handle": "schneiderele.taleo.net|iam",
-      "region": "global",
       "enabled": true
     },
     {
@@ -488,12 +500,54 @@
       "enabled": true
     },
     {
+      "id": "workday-crowdstrike",
+      "label": "CrowdStrike",
+      "company": "CrowdStrike",
+      "kind": "ats",
+      "adapter": "workday",
+      "handle": "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "alt1-crowdstrike",
+      "label": "CrowdStrike (board 2)",
+      "company": "CrowdStrike",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers/page/56040874354a1000d20c322b45450000",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "alt2-crowdstrike",
+      "label": "CrowdStrike (board 3)",
+      "company": "CrowdStrike",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.crowdstrike.com/en-us/careers/university-interns/",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
       "id": "oraclecloud-fortinet",
       "label": "Fortinet",
       "company": "Fortinet",
       "kind": "ats",
       "adapter": "oraclecloud",
       "handle": "edel.fa.us2.oraclecloud.com|CX_2001|CX_2001",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "workday-splunk",
+      "label": "Splunk",
+      "company": "Splunk",
+      "kind": "ats",
+      "adapter": "workday",
+      "handle": "cisco.wd5.myworkdayjobs.com/Cisco_Careers",
       "region": "global",
       "enabled": true
     },
@@ -530,54 +584,22 @@
       "enabled": true
     },
     {
-      "id": "workday-splunk",
-      "label": "Splunk",
-      "company": "Splunk",
-      "kind": "ats",
-      "adapter": "workday",
-      "handle": "cisco.wd5.myworkdayjobs.com/Cisco_Careers",
-      "region": "global",
-      "enabled": true
-    },
-    {
-      "id": "workday-crowdstrike",
-      "label": "CrowdStrike",
-      "company": "CrowdStrike",
-      "kind": "ats",
-      "adapter": "workday",
-      "handle": "crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers",
-      "region": "global",
-      "enabled": true
-    },
-    {
-      "id": "alt1-crowdstrike",
-      "label": "CrowdStrike (board 2)",
-      "company": "CrowdStrike",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers/page/56040874354a1000d20c322b45450000",
-      "region": "global",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt2-crowdstrike",
-      "label": "CrowdStrike (board 3)",
-      "company": "CrowdStrike",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.crowdstrike.com/en-us/careers/university-interns/",
-      "region": "global",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "greenhouse-tenable",
       "label": "Tenable",
       "company": "Tenable",
       "kind": "ats",
       "adapter": "greenhouse",
       "handle": "tenableinc",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "greenhouse-cloudflare",
+      "label": "Cloudflare",
+      "company": "Cloudflare",
+      "kind": "ats",
+      "adapter": "greenhouse",
+      "handle": "cloudflare",
       "region": "global",
       "enabled": true
     },
@@ -750,16 +772,6 @@
       "enabled": true
     },
     {
-      "id": "oraclecloud-communications-space-and-technology-comm",
-      "label": "Communications Space and Technology Commission",
-      "company": "Communications Space and Technology Commission",
-      "kind": "ats",
-      "adapter": "oraclecloud",
-      "handle": "fa-etnq-saasfaprod1.fa.ocs.oraclecloud.com|CX_1|CX_1",
-      "region": "ksa",
-      "enabled": true
-    },
-    {
       "id": "oraclecloud-misk-foundation",
       "label": "Misk Foundation",
       "company": "Misk Foundation",
@@ -866,6 +878,16 @@
       "enabled": true
     },
     {
+      "id": "ashby-delinea",
+      "label": "Delinea",
+      "company": "Delinea",
+      "kind": "ats",
+      "adapter": "ashby",
+      "handle": "delinea",
+      "region": "global",
+      "enabled": true
+    },
+    {
       "id": "workday-sailpoint",
       "label": "SailPoint",
       "company": "SailPoint",
@@ -906,16 +928,6 @@
       "handle": "https://www.sailpoint.com/company/careers/sales",
       "region": "global",
       "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "ashby-delinea",
-      "label": "Delinea",
-      "company": "Delinea",
-      "kind": "ats",
-      "adapter": "ashby",
-      "handle": "delinea",
-      "region": "global",
       "enabled": true
     },
     {
@@ -1003,38 +1015,6 @@
       "enabled": true
     },
     {
-      "id": "successfactors-alstom",
-      "label": "Alstom",
-      "company": "Alstom",
-      "kind": "ats",
-      "adapter": "successfactors",
-      "handle": "https://jobsearch.alstom.com/search/",
-      "region": "ksa",
-      "enabled": true
-    },
-    {
-      "id": "alt1-alstom",
-      "label": "Alstom (board 2)",
-      "company": "Alstom",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.alstom.com/careers/students-graduates",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt2-alstom",
-      "label": "Alstom (board 3)",
-      "company": "Alstom",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.alstom.com/careers#global-opportunities",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "workday-johnson-controls-arabia",
       "label": "Johnson Controls Arabia",
       "company": "Johnson Controls Arabia",
@@ -1078,6 +1058,38 @@
       "enabled": true
     },
     {
+      "id": "successfactors-alstom",
+      "label": "Alstom",
+      "company": "Alstom",
+      "kind": "ats",
+      "adapter": "successfactors",
+      "handle": "https://jobsearch.alstom.com/search/",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "alt1-alstom",
+      "label": "Alstom (board 2)",
+      "company": "Alstom",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.alstom.com/careers/students-graduates",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "alt2-alstom",
+      "label": "Alstom (board 3)",
+      "company": "Alstom",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.alstom.com/careers#global-opportunities",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
       "id": "oraclecloud-savola-group",
       "label": "Savola Group",
       "company": "Savola Group",
@@ -1093,7 +1105,7 @@
       "company": "Saudi Aramco Shell Refinery",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://careers.sasref.com.sa/search/",
+      "handle": "https://career23.sapsf.com/career?company=sasrefP&site=&lang=en_US&requestParams=&login_ns=register&jobPipeline=Direct&clientId=jobs2web&navBarLevel=MY%5fPROFILE&_s.crb=EcgeFebBlIFzLoawsp8HM25K634KYbSTyqw2Bo%2bvwTQ%3d",
       "region": "ksa",
       "enabled": true
     },
@@ -1126,16 +1138,6 @@
       "adapter": "oraclecloud",
       "handle": "iaambk-test.fa.ocs.oraclecloud.com|CX_1|CX_1",
       "region": "ksa",
-      "enabled": true
-    },
-    {
-      "id": "workday-nasdaq-gulf-technology",
-      "label": "Nasdaq Gulf Technology",
-      "company": "Nasdaq Gulf Technology",
-      "kind": "ats",
-      "adapter": "workday",
-      "handle": "nasdaq.wd1.myworkdayjobs.com/Global_External_Site",
-      "region": "global",
       "enabled": true
     },
     {
@@ -1297,16 +1299,6 @@
       "enabled": true
     },
     {
-      "id": "recruitee-unifonic",
-      "label": "Unifonic",
-      "company": "Unifonic",
-      "kind": "ats",
-      "adapter": "recruitee",
-      "handle": "unifonic",
-      "region": "ksa",
-      "enabled": true
-    },
-    {
       "id": "bamboohr-innovative-solutions",
       "label": "Innovative Solutions",
       "company": "Innovative Solutions",
@@ -1337,54 +1329,44 @@
       "enabled": true
     },
     {
-      "id": "smartrecruiters-servicenow",
-      "label": "ServiceNow",
-      "company": "ServiceNow",
+      "id": "bamboohr-tech-mahindra",
+      "label": "Tech Mahindra",
+      "company": "Tech Mahindra",
       "kind": "ats",
-      "adapter": "smartrecruiters",
-      "handle": "servicenow",
+      "adapter": "bamboohr",
+      "handle": "techmahindra",
       "region": "global",
       "enabled": true
     },
     {
-      "id": "alt1-servicenow",
-      "label": "ServiceNow (board 2)",
-      "company": "ServiceNow",
+      "id": "alt1-tech-mahindra",
+      "label": "Tech Mahindra (board 2)",
+      "company": "Tech Mahindra",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://careers.servicenow.com/early-careers/",
+      "handle": "https://careers.techmahindra.com/CurrentOpportunity.aspx",
       "region": "global",
       "needsBrowser": true,
       "enabled": true
     },
     {
-      "id": "ashby-snowflake",
-      "label": "Snowflake",
-      "company": "Snowflake",
-      "kind": "ats",
-      "adapter": "ashby",
-      "handle": "snowflake",
-      "region": "global",
-      "enabled": true
-    },
-    {
-      "id": "alt1-snowflake",
-      "label": "Snowflake (board 2)",
-      "company": "Snowflake",
+      "id": "alt2-tech-mahindra",
+      "label": "Tech Mahindra (board 3)",
+      "company": "Tech Mahindra",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://careers.snowflake.com/us/en/jointalentcommunity",
+      "handle": "https://careers.techmahindra.com/BPSOpportunity.aspx",
       "region": "global",
       "needsBrowser": true,
       "enabled": true
     },
     {
-      "id": "alt2-snowflake",
-      "label": "Snowflake (board 3)",
-      "company": "Snowflake",
+      "id": "alt3-tech-mahindra",
+      "label": "Tech Mahindra (board 4)",
+      "company": "Tech Mahindra",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://careers.snowflake.com/us/en/equal-opportunity",
+      "handle": "https://careers.techmahindra.com/Currentopportunity.aspx",
       "region": "global",
       "needsBrowser": true,
       "enabled": true
@@ -1486,56 +1468,56 @@
       "enabled": true
     },
     {
-      "id": "bamboohr-tech-mahindra",
-      "label": "Tech Mahindra",
-      "company": "Tech Mahindra",
+      "id": "ashby-snowflake",
+      "label": "Snowflake",
+      "company": "Snowflake",
       "kind": "ats",
-      "adapter": "bamboohr",
-      "handle": "techmahindra",
+      "adapter": "ashby",
+      "handle": "snowflake",
       "region": "global",
       "enabled": true
     },
     {
-      "id": "alt1-tech-mahindra",
-      "label": "Tech Mahindra (board 2)",
-      "company": "Tech Mahindra",
+      "id": "alt1-snowflake",
+      "label": "Snowflake (board 2)",
+      "company": "Snowflake",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://careers.techmahindra.com/CurrentOpportunity.aspx",
+      "handle": "https://careers.snowflake.com/us/en/jointalentcommunity",
       "region": "global",
       "needsBrowser": true,
       "enabled": true
     },
     {
-      "id": "alt2-tech-mahindra",
-      "label": "Tech Mahindra (board 3)",
-      "company": "Tech Mahindra",
+      "id": "alt2-snowflake",
+      "label": "Snowflake (board 3)",
+      "company": "Snowflake",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://careers.techmahindra.com/BPSOpportunity.aspx",
+      "handle": "https://careers.snowflake.com/us/en/equal-opportunity",
       "region": "global",
       "needsBrowser": true,
       "enabled": true
     },
     {
-      "id": "alt3-tech-mahindra",
-      "label": "Tech Mahindra (board 4)",
-      "company": "Tech Mahindra",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://careers.techmahindra.com/Currentopportunity.aspx",
-      "region": "global",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "greenhouse-netskope",
-      "label": "Netskope",
-      "company": "Netskope",
+      "id": "smartrecruiters-servicenow",
+      "label": "ServiceNow",
+      "company": "ServiceNow",
       "kind": "ats",
-      "adapter": "greenhouse",
-      "handle": "netskope",
+      "adapter": "smartrecruiters",
+      "handle": "servicenow",
       "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "alt1-servicenow",
+      "label": "ServiceNow (board 2)",
+      "company": "ServiceNow",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://careers.servicenow.com/early-careers/",
+      "region": "global",
+      "needsBrowser": true,
       "enabled": true
     },
     {
@@ -1560,12 +1542,12 @@
       "enabled": true
     },
     {
-      "id": "greenhouse-cloudflare",
-      "label": "Cloudflare",
-      "company": "Cloudflare",
+      "id": "greenhouse-netskope",
+      "label": "Netskope",
+      "company": "Netskope",
       "kind": "ats",
       "adapter": "greenhouse",
-      "handle": "cloudflare",
+      "handle": "netskope",
       "region": "global",
       "enabled": true
     },
@@ -1642,16 +1624,6 @@
       "enabled": true
     },
     {
-      "id": "smartrecruiters-almosafer",
-      "label": "Almosafer",
-      "company": "Almosafer",
-      "kind": "ats",
-      "adapter": "smartrecruiters",
-      "handle": "almosafer",
-      "region": "ksa",
-      "enabled": true
-    },
-    {
       "id": "greenhouse-careem",
       "label": "Careem",
       "company": "Careem",
@@ -1659,6 +1631,26 @@
       "adapter": "greenhouse",
       "handle": "careem",
       "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "smartrecruiters-seera-group",
+      "label": "Seera Group",
+      "company": "Seera Group",
+      "kind": "ats",
+      "adapter": "smartrecruiters",
+      "handle": "seera",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "smartrecruiters-almosafer",
+      "label": "Almosafer",
+      "company": "Almosafer",
+      "kind": "ats",
+      "adapter": "smartrecruiters",
+      "handle": "almosafer",
+      "region": "ksa",
       "enabled": true
     },
     {
@@ -1767,16 +1759,6 @@
       "enabled": true
     },
     {
-      "id": "smartrecruiters-seera-group",
-      "label": "Seera Group",
-      "company": "Seera Group",
-      "kind": "ats",
-      "adapter": "smartrecruiters",
-      "handle": "seera",
-      "region": "ksa",
-      "enabled": true
-    },
-    {
       "id": "greenhouse-datadog",
       "label": "Datadog",
       "company": "Datadog",
@@ -1860,16 +1842,6 @@
       "enabled": true
     },
     {
-      "id": "recruitee-protiviti",
-      "label": "Protiviti",
-      "company": "Protiviti",
-      "kind": "ats",
-      "adapter": "recruitee",
-      "handle": "protiviti",
-      "region": "global",
-      "enabled": true
-    },
-    {
       "id": "oraclecloud-public-investment-fund-pif",
       "label": "Public Investment Fund (PIF)",
       "company": "Public Investment Fund (PIF)",
@@ -1902,12 +1874,32 @@
       "enabled": true
     },
     {
+      "id": "oraclecloud-king-salman-park-foundation",
+      "label": "King Salman Park Foundation",
+      "company": "King Salman Park Foundation",
+      "kind": "ats",
+      "adapter": "oraclecloud",
+      "handle": "fa-euri-saasfaprod1.fa.ocs.oraclecloud.com|CX_1|CX_1",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
       "id": "successfactors-sipchem",
       "label": "Sipchem",
       "company": "Sipchem",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://career.sipchem.com/search/",
+      "handle": "https://career23.sapsf.com/career?company=C0002480584P&site=",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "oraclecloud-tarshid",
+      "label": "Tarshid",
+      "company": "Tarshid",
+      "kind": "ats",
+      "adapter": "oraclecloud",
+      "handle": "ekqz.fa.em2.oraclecloud.com|Tarshid|Tarshid",
       "region": "ksa",
       "enabled": true
     },
@@ -1932,12 +1924,12 @@
       "enabled": true
     },
     {
-      "id": "jsonld-nana",
-      "label": "Nana",
-      "company": "Nana",
-      "kind": "career-page",
-      "adapter": "jsonld",
-      "handle": "https://nana.sa/careers",
+      "id": "greenhouse-hala",
+      "label": "Hala",
+      "company": "Hala",
+      "kind": "ats",
+      "adapter": "greenhouse",
+      "handle": "hala",
       "region": "ksa",
       "enabled": true
     },
@@ -1968,16 +1960,6 @@
       "kind": "ats",
       "adapter": "workday",
       "handle": "cloudera.wd5.myworkdayjobs.com/External_Career",
-      "region": "global",
-      "enabled": true
-    },
-    {
-      "id": "workday-darktrace",
-      "label": "Darktrace",
-      "company": "Darktrace",
-      "kind": "ats",
-      "adapter": "workday",
-      "handle": "darktrace.wd3.myworkdayjobs.com/DarktaceExternal",
       "region": "global",
       "enabled": true
     },
@@ -2014,6 +1996,16 @@
       "enabled": true
     },
     {
+      "id": "workday-darktrace",
+      "label": "Darktrace",
+      "company": "Darktrace",
+      "kind": "ats",
+      "adapter": "workday",
+      "handle": "darktrace.wd3.myworkdayjobs.com/DarktaceExternal",
+      "region": "global",
+      "enabled": true
+    },
+    {
       "id": "workday-rtx-raytheon",
       "label": "RTX (Raytheon)",
       "company": "RTX (Raytheon)",
@@ -2044,12 +2036,12 @@
       "enabled": true
     },
     {
-      "id": "oraclecloud-saudi-pro-league",
-      "label": "Saudi Pro League",
-      "company": "Saudi Pro League",
+      "id": "oraclecloud-malomatia",
+      "label": "Malomatia",
+      "company": "Malomatia",
       "kind": "ats",
       "adapter": "oraclecloud",
-      "handle": "iaazkf.fa.ocs.oraclecloud.com|CX_1|CX_1",
+      "handle": "fa-eyhb-saasfaprod1.fa.ocs.oraclecloud.com|CX_1|CX_1",
       "region": "ksa",
       "enabled": true
     },
@@ -2060,6 +2052,16 @@
       "kind": "ats",
       "adapter": "workable",
       "handle": "webook",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "oraclecloud-saudi-pro-league",
+      "label": "Saudi Pro League",
+      "company": "Saudi Pro League",
+      "kind": "ats",
+      "adapter": "oraclecloud",
+      "handle": "iaazkf.fa.ocs.oraclecloud.com|CX_1|CX_1",
       "region": "ksa",
       "enabled": true
     },
@@ -2160,16 +2162,6 @@
       "enabled": true
     },
     {
-      "id": "workday-forcepoint",
-      "label": "Forcepoint",
-      "company": "Forcepoint",
-      "kind": "ats",
-      "adapter": "workday",
-      "handle": "forcepoint.wd1.myworkdayjobs.com/external-careers",
-      "region": "global",
-      "enabled": true
-    },
-    {
       "id": "successfactors-opentext",
       "label": "OpenText",
       "company": "OpenText",
@@ -2199,6 +2191,16 @@
       "handle": "https://careers.opentext.com/us/en/jointalentcommunity",
       "region": "global",
       "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "workday-forcepoint",
+      "label": "Forcepoint",
+      "company": "Forcepoint",
+      "kind": "ats",
+      "adapter": "workday",
+      "handle": "forcepoint.wd1.myworkdayjobs.com/external-careers",
+      "region": "global",
       "enabled": true
     },
     {
@@ -2270,7 +2272,7 @@
       "company": "Dynatrace",
       "kind": "ats",
       "adapter": "successfactors",
-      "handle": "https://apply.careers.dynatrace.com/search/",
+      "handle": "https://career41.sapsf.com/careers?company=dynatracel&loginFlowRequired=true",
       "region": "global",
       "enabled": true
     },
@@ -2369,17 +2371,6 @@
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://newmurabba.com/careers",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "browser-king-salman-park-foundation",
-      "label": "King Salman Park Foundation",
-      "company": "King Salman Park Foundation",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://kingsalmanpark.sa/careers",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -2583,17 +2574,6 @@
       "enabled": false
     },
     {
-      "id": "browser-tarshid",
-      "label": "Tarshid",
-      "company": "Tarshid",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.tarshid.com.sa/en/jobs",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": false
-    },
-    {
       "id": "browser-saudi-water-authority",
       "label": "Saudi Water Authority",
       "company": "Saudi Water Authority",
@@ -2787,6 +2767,17 @@
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://www.cipher.com.sa/careers",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "browser-unifonic",
+      "label": "Unifonic",
+      "company": "Unifonic",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.unifonic.com/en/careers",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -3067,6 +3058,17 @@
       "enabled": true
     },
     {
+      "id": "browser-nana",
+      "label": "Nana",
+      "company": "Nana",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://nana.sa/careers",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": false
+    },
+    {
       "id": "browser-salla",
       "label": "Salla",
       "company": "Salla",
@@ -3171,7 +3173,7 @@
       "company": "Abdul Latif Jameel",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://alj.com/en/careers",
+      "handle": "https://alj.com/en/about/careers/",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": true
@@ -3769,39 +3771,6 @@
       "enabled": true
     },
     {
-      "id": "browser-kearney",
-      "label": "Kearney",
-      "company": "Kearney",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.kearney.com/careers",
-      "region": "global",
-      "needsBrowser": true,
-      "enabled": false
-    },
-    {
-      "id": "alt1-kearney",
-      "label": "Kearney (board 2)",
-      "company": "Kearney",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.kearney.com/careers/opportunities",
-      "region": "global",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
-      "id": "alt2-kearney",
-      "label": "Kearney (board 3)",
-      "company": "Kearney",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.kearney.com/careers/interviewing",
-      "region": "global",
-      "needsBrowser": true,
-      "enabled": true
-    },
-    {
       "id": "browser-capgemini",
       "label": "Capgemini",
       "company": "Capgemini",
@@ -4055,8 +4024,8 @@
       "enabled": true
     },
     {
-      "id": "alt1-sap",
-      "label": "SAP (board 2)",
+      "id": "alt1-sap-saudi-arabia",
+      "label": "SAP Saudi Arabia (board 2)",
       "company": "SAP",
       "kind": "career-page",
       "adapter": "browser",
@@ -4066,8 +4035,8 @@
       "enabled": true
     },
     {
-      "id": "alt2-sap",
-      "label": "SAP (board 3)",
+      "id": "alt2-sap-saudi-arabia",
+      "label": "SAP Saudi Arabia (board 3)",
       "company": "SAP",
       "kind": "career-page",
       "adapter": "browser",
@@ -4248,6 +4217,17 @@
       "kind": "career-page",
       "adapter": "browser",
       "handle": "https://jobs.siemens.com/en_US/externaljobs/Home",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "browser-schneider-electric",
+      "label": "Schneider Electric",
+      "company": "Schneider Electric",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://careers.se.com/life-at-schneider",
       "region": "global",
       "needsBrowser": true,
       "enabled": true
@@ -5221,17 +5201,6 @@
       "enabled": false
     },
     {
-      "id": "browser-malomatia",
-      "label": "Malomatia",
-      "company": "Malomatia",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://malomatia.com/careers/",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": false
-    },
-    {
       "id": "browser-manga-productions",
       "label": "Manga Productions",
       "company": "Manga Productions",
@@ -5439,6 +5408,17 @@
       "region": "ksa",
       "needsBrowser": true,
       "enabled": false
+    },
+    {
+      "id": "browser-communications-space-and-technology-comm",
+      "label": "Communications Space and Technology Commission",
+      "company": "Communications Space and Technology Commission",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.cst.gov.sa/about/career",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": true
     },
     {
       "id": "browser-saudi-industrial-development-fund",
@@ -6876,7 +6856,7 @@
       "company": "Saudi Home Loans",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://www.saudihomeloans.com/en/careers",
+      "handle": "https://www.saudihomeloans.com/careers",
       "region": "ksa",
       "needsBrowser": true,
       "enabled": false
@@ -7142,6 +7122,17 @@
       "adapter": "browser",
       "handle": "https://rakiza.sa/careers",
       "region": "ksa",
+      "needsBrowser": true,
+      "enabled": false
+    },
+    {
+      "id": "browser-nasdaq-gulf-technology",
+      "label": "Nasdaq Gulf Technology",
+      "company": "Nasdaq Gulf Technology",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.nasdaq.com/about/careers",
+      "region": "global",
       "needsBrowser": true,
       "enabled": false
     },
@@ -7613,7 +7604,7 @@
       "company": "Motorola Solutions",
       "kind": "career-page",
       "adapter": "browser",
-      "handle": "https://motorolasolutions.wd5.myworkdayjobs.com/Careers",
+      "handle": "https://motorolasolutions.wd5.myworkdayjobs.com/en/careers",
       "region": "global",
       "needsBrowser": true,
       "enabled": false
@@ -7795,6 +7786,121 @@
       "enabled": true
     },
     {
+      "id": "browser-protiviti",
+      "label": "Protiviti",
+      "company": "Protiviti",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.protiviti.com/sa-en/careers",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "taleo-schneider-electric",
+      "label": "Schneider Electric",
+      "company": "Schneider Electric",
+      "kind": "ats",
+      "adapter": "taleo",
+      "handle": "schneiderele.taleo.net|iam",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "oraclecloud-communications-space-and-technology-comm",
+      "label": "Communications Space and Technology Commission",
+      "company": "Communications Space and Technology Commission",
+      "kind": "ats",
+      "adapter": "oraclecloud",
+      "handle": "fa-etnq-saasfaprod1.fa.ocs.oraclecloud.com|CX_1|CX_1",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "workday-nasdaq-gulf-technology",
+      "label": "Nasdaq Gulf Technology",
+      "company": "Nasdaq Gulf Technology",
+      "kind": "ats",
+      "adapter": "workday",
+      "handle": "nasdaq.wd1.myworkdayjobs.com/Global_External_Site",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "recruitee-unifonic",
+      "label": "Unifonic",
+      "company": "Unifonic",
+      "kind": "ats",
+      "adapter": "recruitee",
+      "handle": "unifonic",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "recruitee-protiviti",
+      "label": "Protiviti",
+      "company": "Protiviti",
+      "kind": "ats",
+      "adapter": "recruitee",
+      "handle": "protiviti",
+      "region": "global",
+      "enabled": true
+    },
+    {
+      "id": "jsonld-nana",
+      "label": "Nana",
+      "company": "Nana",
+      "kind": "career-page",
+      "adapter": "jsonld",
+      "handle": "https://nana.sa/careers",
+      "region": "ksa",
+      "enabled": true
+    },
+    {
+      "id": "browser-king-salman-park-foundation",
+      "label": "King Salman Park Foundation",
+      "company": "King Salman Park Foundation",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://kingsalmanpark.sa/careers",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": true
+    },
+    {
+      "id": "browser-tarshid",
+      "label": "Tarshid",
+      "company": "Tarshid",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.tarshid.com.sa/en/jobs",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": false
+    },
+    {
+      "id": "browser-kearney",
+      "label": "Kearney",
+      "company": "Kearney",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://www.kearney.com/careers",
+      "region": "global",
+      "needsBrowser": true,
+      "enabled": false
+    },
+    {
+      "id": "browser-malomatia",
+      "label": "Malomatia",
+      "company": "Malomatia",
+      "kind": "career-page",
+      "adapter": "browser",
+      "handle": "https://malomatia.com/careers/",
+      "region": "ksa",
+      "needsBrowser": true,
+      "enabled": false
+    },
+    {
       "id": "workday-dxc-technology",
       "label": "DXC Technology",
       "company": "DXC Technology",
@@ -7844,17 +7950,6 @@
       "region": "ksa",
       "needsBrowser": true,
       "enabled": false
-    },
-    {
-      "id": "browser-unifonic",
-      "label": "Unifonic",
-      "company": "Unifonic",
-      "kind": "career-page",
-      "adapter": "browser",
-      "handle": "https://www.unifonic.com/en/careers",
-      "region": "ksa",
-      "needsBrowser": true,
-      "enabled": true
     },
     {
       "id": "browser-atos",
